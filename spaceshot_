@@ -1,0 +1,35 @@
+import math
+
+#everything in metric units for now
+m = 10
+#m = mass
+g = 9.81
+#g = gravity
+a = 0.1
+#a = cross sectional area
+Cd = 0.9
+#Cd = drag coefficient
+alt = 26000
+#max altitude in m
+t = 270
+#temperature in kelvin
+press = 0
+#pressure in kPa
+molarms = 28.97
+#molar mass of atmospheric air
+R = 8.314
+#ideal gas constant
+
+if alt > 25000:
+    t = (-131.21 + 0.00299*alt)+(273.15)
+    press = 2.488*((t/(216.6))**-11.388)
+#insert elif for lower altiitudes and do research on accurate pressure formulas 
+print(f"Pressure is {press}")
+
+rho = (1000*press)/(R*t)
+#density of air in kg/m^3
+print(f"Density is {rho}")
+
+terminal_Velocity = math.sqrt(float((2*m*g)/(rho*a*Cd)))
+#terminal velocity, m/s
+print(f"Terminal Velocity is {terminal_Velocity}")
