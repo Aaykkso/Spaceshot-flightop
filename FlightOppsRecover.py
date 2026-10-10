@@ -3,30 +3,55 @@ import sys
 
 #everything in metric units for now
 
-molarms = 28.97
-#molar mass of atmospheric air
 R = 8.314
 #ideal gas constant
 global_altitude = 0
 #global variable for altitude
 global_run_again = "N"
 #Y/N string if the user wants to run program again
+earth_radius = 6356750
+#earth radius in m, used for 1st function
+alt_inc_upper = [11, 20, 32, 47, 51, 71, 84.852, 0] #0 fixes underflow error
+#read abbreviated 1976 US Standard Atmosphere (appendix A)
+lapse_list = [-6.5, 0, 1, 2.8, 0, -2.8, -2]
+#slopes basically
+standard_temp_list = [288.15, 216.65, 216.65, 228.65, 270.65, 270.65, 214.65]
+#in K
 
 #get_Temp_Press has 3 different equations for 3 different tiers of atmosphere. Realistically, there should be a fourth for altitudes closer to 100km. 
-def get_Temp_Press(alt):
+def convert_Geomet_Geopot(alt): #this is really weird but read up on the difference between geometric and geopotential altitude
+    Geopotential = (alt*earth_radius)/(alt+earth_radius)
+    return Geopotential
+
+def get_Molar_Mass(alt): #piecewise linear model for molar mass of atmospheric air. See 1976 US Standard Atmosphere page 28
+    if alt < 86000:
+        molar_mass = 28.97 + ((28.95-28.97)*(alt)) #under 86km, difference in air composition is near negligeable
+    elif alt >= 86000:
+        molar_mass = 28.95 + ((26.21-28.95)*(alt-86000))
+    return molar_mass
+
+def get_Temp(alt):
+    Geopot = convert_Geomet_Geopot(alt)
+    for val in alt_inc_upper:
+        index = alt_inc_upper.index(val)
+        if index == 7:
+            break #Makes sure the for loop doesn't read the last 0
+        if (Geopot < (val*1000)) and (Geopot >= (alt_inc_upper[index-1])*1000):
+            temp = standard_temp_list[index] + (((lapse_list[index])*(Geopot-(1000*(alt_inc_upper[index-1]))))/1000)
+    return temp
+
+def get_Press(alt):
+    t = get_Temp(alt)
     if alt > 25000: #Upper stratosphere
-        t = (-131.21 + 0.00299*alt)+(273.15)
         press = 2.488*((t/(216.6))**-11.388)
     elif (alt <= 25000) and (alt > 11000): #Lower stratosphere
-        t = -56.46 + 273.15
         press = 22.65*((math.e)**(1.73-0.000157*alt))
     elif alt <= 11000: #Troposphere
-        t = 15.04 + 273.15 - (0.00649*alt)
         press = 101.29*((t/288.08)**5.256)
     return t, press #pressure in kPa
 
 def get_Density(alt):
-    rho = ((get_Temp_Press(alt)[1])*molarms)/(R*(get_Temp_Press(alt)[0])) #density of air in kg/(m^3)
+    rho = ((get_Press(alt))*(get_Molar_Mass(alt)))/(R*(get_Temp(alt))) #density of air in kg/(m^3)
     return rho
 
 def get_Gravity(alt):
@@ -53,9 +78,9 @@ def main():
     print()
     for index in selection:
         if index == "1":
-            print(f"The temperature at {global_altitude}m above sea level is {get_Temp_Press(global_altitude)[0]:.4f}K")
+            print(f"The temperature at {global_altitude}m above sea level is {get_Temp(global_altitude):.4f}K")
         elif index == "2":
-            print(f"The air pressure at {global_altitude}m above sea level is {get_Temp_Press(global_altitude)[1]:.4f}kPa")
+            print(f"The air pressure at {global_altitude}m above sea level is {get_Press(global_altitude):.4f}kPa")
         elif index == "3":
             print(f"The air density at {global_altitude}m above sea level is {get_Density(global_altitude):.4f}kg/(m^3)")
         elif index == "4":
