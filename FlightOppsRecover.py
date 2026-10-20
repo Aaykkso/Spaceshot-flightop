@@ -1,5 +1,7 @@
 import math
 import sys
+import scipy
+from scipy.integrate import quad
 
 #everything in metric units for now
 
@@ -29,18 +31,41 @@ standard_press_list = [101325, 22632.06, 5474.89, 868.02, 110.91, 66.94, 3.96]
 molar_ratio = [1.000000, 0.999996, 0.999989, 0.999971, 0.999941, 0.999909, 0.999870, 0.999829, 0.999786, 0.999741, 0.999694, 0.999641, 0.999579]
 #see table 8 in US Standard 1976
 molar_ratio_alt_list = list(range(80000, 86500, 500))
+#discrete altitude list
+gas_name_list = ["N2", "O", "O2", "Ar", "He"]
+#name of constituent gasses at 86km
+num_dens_base_list = [(1.129794*(10**20)), (8.6*(10**16)), (3.030898*(10**19)), (1.351400*(10**18)), (7.5817*(10**10))]
+#per cubic meter
+temp86 = 186.8673
+#temp at 86km, kelvin
 
 #get_Temp_Press has 3 different equations for 3 different tiers of atmosphere. Realistically, there should be a fourth for altitudes closer to 100km. 
 def convert_Geomet_Geopot(alt): #this is really weird but read up on the difference between geometric and geopotential altitude
     Geopotential = (alt*earth_radius)/(alt+earth_radius)
     return Geopotential
 
+def get_Eddie_Diff(alt):
+    K7 = 1.2*(10**2)
+    if (alt >= 86000) and (alt < 95000):
+        K = K7
+    elif (alt >= 95000) and (alt < 115000):
+        alt = alt/1000
+        K = K7*math.exp(1-((400)/(400-((alt-95)**2))))
+    elif alt >= 115000:
+        K = 0
+    return K
+
+def get_Num_Dens(gas, alt):
+    index = gas_name_list.index(gas)
+    num_dens_base = num_dens_base_list[index]
+    num_dens = num_dens_base*(temp86/get_Temp(alt))*math.exp() #add integral
+
 def get_Molar_Mass(alt): #piecewise linear model for molar mass of atmospheric air. See 1976 US Standard Atmosphere page 28 (this needs some work).
     if alt < 80000: #GEOMETRIC altitude!!!
         molar_mass = molar_sea
     elif (alt >= 80000) and (alt <86000): #this still needs some work and I also need to put it in desmos. 
         index_lower = molar_ratio_alt_list.index(alt-(alt%500)) 
-        molar_mass = molar_ratio[index_lower]*molar_sea + (((molar_ratio[(index_lower)+1]-molar_ratio[index_lower])/500)*(alt%500)) #linear equations to interpolate between values on table 8.
+        molar_mass = (molar_ratio[index_lower] + (((molar_ratio[(index_lower)+1]-molar_ratio[index_lower])/500)*(alt%500)))*molar_sea #linear equations to interpolate between values on table 8.
     elif alt >= 86000:
         print("AAARRRGHH we need to do stuff above 86km") #yes
         molar_mass = "Error: needs fixing above 86km"
@@ -48,13 +73,23 @@ def get_Molar_Mass(alt): #piecewise linear model for molar mass of atmospheric a
 
 def get_Temp(alt):
     Geopot = convert_Geomet_Geopot(alt)
-    for val in alt_inc_upper:
-        index = alt_inc_upper.index(val)
-        if index == 7:
-            break #Makes sure the for loop doesn't read the last 0
-        if (Geopot < (val*1000)) and (Geopot >= (alt_inc_upper[index-1])*1000):
-            temp = standard_temp_list[index] + (((lapse_list[index])*(Geopot-(1000*(alt_inc_upper[index-1]))))/1000)
+    if alt < 86000:
+        for val in alt_inc_upper:
+            index = alt_inc_upper.index(val)
+            if index == 7:
+                break #Makes sure the for loop doesn't read the last 0
+            if (Geopot < (val*1000)) and (Geopot >= (alt_inc_upper[index-1])*1000):
+                temp = standard_temp_list[index] + (((lapse_list[index])*(Geopot-(1000*(alt_inc_upper[index-1]))))/1000)
+    elif alt >= 86000 and alt < 91000:
+        temp = 186.8673
+    elif (alt >= 91000) and (alt < 110000):
+        Tc = 263.1905
+        A = -76.3232
+        alpha = -19.9429
+        Z = 91000
+        temp = Tc + A*(math.sqrt(1-((((alt-Z)/1000)/alpha)**2)))
     return temp
+
 
 def get_Press(alt): #see appendix A of abbreviated document and desmos graph. 
     Geopot = convert_Geomet_Geopot(alt)
