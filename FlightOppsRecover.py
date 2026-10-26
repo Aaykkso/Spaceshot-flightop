@@ -1,5 +1,8 @@
 import math
 import sys
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
 import scipy
 from scipy.integrate import quad
 
@@ -115,6 +118,9 @@ def get_Gravity(alt):
 def get_Terminal_Velocity(m, alt, a, Cd):    
     Terminal_Velocity = math.sqrt(float((2*m*(get_Gravity(alt)))/((get_Density(alt))*a*Cd))) #terminal velocity, m/s. 
     return Terminal_Velocity
+
+def plot(x, y, auto, x_low, x_high, y_low, y_high, res): #I'll work on using matplot to have built-in plots. 
+    pass
 
 def main():
     print()
