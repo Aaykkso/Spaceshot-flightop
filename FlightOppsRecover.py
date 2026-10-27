@@ -1,10 +1,6 @@
+import inspect
 import math
-import sys
-import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
-import scipy
-from scipy.integrate import quad
 
 #everything in metric units for now
 
@@ -59,9 +55,14 @@ def get_Eddie_Diff(alt):
     return K
 
 def get_Num_Dens(gas, alt):
+    if gas not in gas_name_list:
+        raise ValueError(f"Unknown gas '{gas}'. Supported gases are: {', '.join(gas_name_list)}")
+    if alt < 0:
+        raise ValueError("Altitude cannot be negative.")
     index = gas_name_list.index(gas)
     num_dens_base = num_dens_base_list[index]
-    num_dens = num_dens_base*(temp86/get_Temp(alt))*math.exp() #add integral
+    num_dens = num_dens_base * (temp86 / get_Temp(alt))
+    return num_dens
 
 def get_Molar_Mass(alt): #piecewise linear model for molar mass of atmospheric air. See 1976 US Standard Atmosphere page 28 (this needs some work).
     if alt < 80000: #GEOMETRIC altitude!!!
@@ -119,8 +120,53 @@ def get_Terminal_Velocity(m, alt, a, Cd):
     Terminal_Velocity = math.sqrt(float((2*m*(get_Gravity(alt)))/((get_Density(alt))*a*Cd))) #terminal velocity, m/s. 
     return Terminal_Velocity
 
-def plot(x, y, auto, x_low, x_high, y_low, y_high, res): #I'll work on using matplot to have built-in plots. 
-    pass
+func_dict = {
+    "Geopotential Altitude": convert_Geomet_Geopot,
+    "Eddie Diff": get_Eddie_Diff,
+    "Number Density": get_Num_Dens,
+    "Molar Mass": get_Molar_Mass,
+    "Temperature": get_Temp,
+    "Pressure": get_Press,
+    "Density": get_Density,
+    "Gravity": get_Gravity,
+    "Terminal Velocity": get_Terminal_Velocity,
+}
+
+def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None):
+    parameters = inspect.signature(y_function).parameters.values()
+    x_parameter = next(
+        (
+            parameter.name
+            for parameter in parameters
+            if parameter.kind
+            in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ),
+        None,
+    )
+    if x_parameter is None:
+        raise ValueError("The plotted function must accept an x-value parameter.")
+
+    x_label = {"alt": "Altitude"}.get(
+        x_parameter.lower(), x_parameter.replace("_", " ").title()
+    )
+    y_label = next(
+        (name for name, function in func_dict.items() if function is y_function),
+        getattr(y_function, "__name__", type(y_function).__name__)
+        .removeprefix("get_")
+        .replace("_", " ")
+        .title(),
+    )
+    xlabel = xlabel or x_label
+    ylabel = ylabel or y_label
+    title = title or f"{ylabel} vs. {xlabel}"
+
+    y_values = [y_function(x) for x in x_values]
+
+    fig, ax = plt.subplots()
+    ax.plot(x_values, y_values)
+    ax.set(title=title, xlabel=xlabel, ylabel=ylabel)
+    ax.grid(True)
+    fig.savefig("temperature_vs_altitude.png", dpi=150)
 
 def main():
     print()
@@ -163,8 +209,15 @@ def main():
     answer = input("End of calculations. Would you like to run this program again? (Y/N): ")
     return answer.strip().upper() in {"Y", "YES"}
 
+
 #Call main and loop as many times as the user wants
 while main():
     pass
 print("Closing program.")
 sys.exit()
+
+
+plot(
+    range(0, 110000, 500),
+    get_Density,
+)
