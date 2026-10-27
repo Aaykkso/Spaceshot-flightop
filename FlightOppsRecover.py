@@ -265,7 +265,8 @@ func_dict = { #needs work, see function below
     "Terminal Velocity": get_Terminal_Velocity,
 }
 
-def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None): #this is supposed to be a function that makes plots using matplotlib, but it doesn't really work :(
+#this is supposed to be a function that makes plots using matplotlib, but it doesn't really work :(
+def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None): 
     parameters = inspect.signature(y_function).parameters.values()
     x_parameter = next(
         (
@@ -339,7 +340,8 @@ def main():
             print()
             print(f"The terminal velocity of your rocket is {get_Terminal_Velocity(m, global_altitude, a, Cd):.4f}m/s")
         else: 
-            print("One of your selection inputs was invalid. Try again and enter only an integer 1-5")
+            print("One of your selection inputs was invalid. Try again and enter only an integer 1-6")
+            print(f"You entered: {selection}")
     print()
     answer = input("End of calculations. Would you like to run this program again? (Y/N): ")
     return answer.strip().upper() in {"Y", "YES"}
