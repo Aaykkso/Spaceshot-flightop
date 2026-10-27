@@ -1,6 +1,9 @@
-import inspect
 import math
+import sys
+import scipy
+import inspect
 import matplotlib.pyplot as plt
+from scipy.integrate import quad
 
 #everything in metric units for now
 
@@ -37,6 +40,76 @@ num_dens_base_list = [(1.129794*(10**20)), (8.6*(10**16)), (3.030898*(10**19)), 
 #per cubic meter
 temp86 = 186.8673
 #temp at 86km, kelvin
+avogadro = 6.02214076 * (10**23) 
+#Avogadro number
+
+M_i_dict = {
+    "N2": 28.0134,
+    "O": 15.9994,
+    "O2": 31.9988,
+    "Ar": 39.948,
+    "He": 4.0026
+}
+
+
+alpha_dict = {
+    "N2": 0.00,
+    "O": 0.00,
+    "O2": 0.00,
+    "Ar": 0.00,
+    "He": -0.40
+}
+
+a_i_dict = {
+    "O": 6.986 * (10**20),
+    "O2": 4.863 * (10**20),
+    "Ar": 4.487 * (10**20),
+    "He": 1.700 * (10**21)
+}
+
+b_i_dict = {
+    "N2": 0.750,
+    "O": 0.750,
+    "O2": 0.750,
+    "Ar": 0.870,
+    "He": 0.691
+}
+
+
+flux_coeffs_dict = {
+    "O": {
+        "Q": -5.809644 * (10**-4),
+        "q": -3.416248 * (10**-3),  # Діє тільки для 86 <= Z <= 97 км (при Z > 97 q = 0)
+        "U": 56.90311,
+        "u": 97.0,
+        "W": 2.706240 * (10**-5),
+        "w": 5.008765 * (10**-4)
+    },
+    "O2": {
+        "Q": 1.366212 * (10**-4),
+        "q": 0,
+        "U": 86.000,
+        "u": 0,
+        "W": 8.333333 * (10**-5),
+        "w": 0
+    },
+    "Ar": {
+        "Q": 9.434079 * (10**-5),
+        "q": 0,
+        "U": 86.000,
+        "u": 0,
+        "W": 8.333333 * (10**-5),
+        "w": 0
+    },
+    "He": {
+        "Q": -2.457369 * (10**-4),
+        "q": 0,
+        "U": 86.000,
+        "u": 0,
+        "W": 6.666667 * (10**-4),
+        "w": 0
+    }
+}
 
 #get_Temp_Press has 3 different equations for 3 different tiers of atmosphere. Realistically, there should be a fourth for altitudes closer to 100km. 
 def convert_Geomet_Geopot(alt): #this is really weird but read up on the difference between geometric and geopotential altitude
@@ -55,14 +128,9 @@ def get_Eddie_Diff(alt):
     return K
 
 def get_Num_Dens(gas, alt):
-    if gas not in gas_name_list:
-        raise ValueError(f"Unknown gas '{gas}'. Supported gases are: {', '.join(gas_name_list)}")
-    if alt < 0:
-        raise ValueError("Altitude cannot be negative.")
     index = gas_name_list.index(gas)
     num_dens_base = num_dens_base_list[index]
-    num_dens = num_dens_base * (temp86 / get_Temp(alt))
-    return num_dens
+    num_dens = num_dens_base*(temp86/get_Temp(alt))*math.exp() #add integral
 
 def get_Molar_Mass(alt): #piecewise linear model for molar mass of atmospheric air. See 1976 US Standard Atmosphere page 28 (this needs some work).
     if alt < 80000: #GEOMETRIC altitude!!!
@@ -120,7 +188,72 @@ def get_Terminal_Velocity(m, alt, a, Cd):
     Terminal_Velocity = math.sqrt(float((2*m*(get_Gravity(alt)))/((get_Density(alt))*a*Cd))) #terminal velocity, m/s. 
     return Terminal_Velocity
 
-func_dict = {
+
+#Equation number 8
+def get_Molecular_Diff(gas, alt):
+    
+    if gas not in a_i_dict or gas not in b_i_dict:
+        return 0.0
+        
+    
+    T = get_Temp(alt)
+    press_Pa = get_Press(alt) * 1000.0 
+    
+    sum_ni = (press_Pa * avogadro) / (R * T)
+
+    a_i = a_i_dict[gas]
+    b_i = b_i_dict[gas]
+    
+    #  D_i = (a_i * T^b_i) / sum(n_i)
+    if sum_ni > 0:
+        D_i = (a_i * (T ** b_i)) / sum_ni
+    else:
+        D_i = 0.0
+        
+    return D_i
+
+#Equation 20
+def get_Mean_Molecular_Weight(alt):
+    total_numerator = 0
+    total_denominator = 0
+    
+    for gas in gas_name_list:
+        n_i = get_Num_Dens(gas, alt) 
+        M_i = M_i_dict[gas]         
+        
+        total_numerator += n_i * M_i
+        total_denominator += n_i
+        
+    mean_molar_mass = total_numerator / total_denominator
+    return mean_molar_mass
+
+
+#Equation 36
+def get_f_Z(gas, alt, current_M):
+    g = get_Gravity(alt)
+    T = get_Temp(alt)
+    K = get_Eddie_Diff(alt)
+    D_i = get_Molecular_Diff(gas, alt)
+    
+    M_i = M_i_dict[gas]
+    alpha_i = alpha_dict[gas]
+    
+    dT_dZ = 0.0  # Градієнт температури (нульовий на ділянці з постійною температурою)
+    
+    if (D_i + K) == 0 or D_i == 0:
+        return 0.0
+        
+    term = (g / (R * T)) * (D_i / (D_i + K)) * (M_i + (current_M * K / D_i) + alpha_i * (R / g) * dT_dZ)
+    return term
+
+
+#Equation 35
+def get_Num_Density(gas, alt):
+    if alt <= 86000:
+        index = gas_name_list.index(gas)
+        return num_dens_base_list[index]
+    
+func_dict = { #needs work, see function below
     "Geopotential Altitude": convert_Geomet_Geopot,
     "Eddie Diff": get_Eddie_Diff,
     "Number Density": get_Num_Dens,
@@ -132,7 +265,7 @@ func_dict = {
     "Terminal Velocity": get_Terminal_Velocity,
 }
 
-def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None):
+def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None): #this is supposed to be a function that makes plots using matplotlib, but it doesn't really work :(
     parameters = inspect.signature(y_function).parameters.values()
     x_parameter = next(
         (
@@ -168,6 +301,8 @@ def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None):
     ax.grid(True)
     fig.savefig("temperature_vs_altitude.png", dpi=150)
 
+
+
 def main():
     print()
     print("Please select one or more of the following calculations:")
@@ -183,7 +318,7 @@ def main():
     print()
     global_altitude = float(input("Enter altitude in m: "))
     print()
-    for index in selection:
+    for index in selection: #this needs fixing
         if index == "1":
             print(f"The temperature at {global_altitude}m above sea level is {get_Temp(global_altitude):.4f}K")
         elif index == "2":
@@ -209,15 +344,8 @@ def main():
     answer = input("End of calculations. Would you like to run this program again? (Y/N): ")
     return answer.strip().upper() in {"Y", "YES"}
 
-
 #Call main and loop as many times as the user wants
 while main():
     pass
 print("Closing program.")
 sys.exit()
-
-
-plot(
-    range(0, 110000, 500),
-    get_Density,
-)
