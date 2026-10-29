@@ -3,6 +3,9 @@ import sys
 import scipy
 import inspect
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import ussa1976
 from scipy.integrate import quad
 
 #everything in metric units for now
@@ -302,7 +305,8 @@ def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None):
     ax.grid(True)
     fig.savefig("temperature_vs_altitude.png", dpi=150)
 
-
+def ussa_lib():
+    pass #i'll work on this later
 
 def main():
     print()
