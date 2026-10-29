@@ -305,8 +305,9 @@ def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None):
     ax.grid(True)
     fig.savefig("temperature_vs_altitude.png", dpi=150)
 
-def ussa_lib():
-    pass #i'll work on this later
+def test_ussa(low, high, step):
+    z = np.arange(low, (high+1), step)
+    print(ussa1976.compute(z))
 
 def main():
     print()
@@ -346,6 +347,9 @@ def main():
         else: 
             print("One of your selection inputs was invalid. Try again and enter only an integer 1-6")
             print(f"You entered: {selection}")
+    print()
+    print("USSA 1976 Library Calculations:")
+    test_ussa(0, 120000, 100)
     print()
     answer = input("End of calculations. Would you like to run this program again? (Y/N): ")
     return answer.strip().upper() in {"Y", "YES"}
