@@ -45,6 +45,7 @@ temp86 = 186.8673
 #temp at 86km, kelvin
 avogadro = 6.02214076 * (10**23) 
 #Avogadro number
+CSV_path = "ussa_output.CSV"
 
 M_i_dict = {
     "N2": 28.0134,
@@ -307,7 +308,7 @@ def plot(x_values, y_function, *, xlabel=None, ylabel=None, title=None):
 
 def test_ussa(low, high, step):
     z = np.arange(low, (high+1), step)
-    print(ussa1976.compute(z))
+    ussa1976.compute(z).to_dataframe().to_csv(CSV_path)
 
 def main():
     print()
