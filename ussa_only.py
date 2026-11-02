@@ -71,15 +71,17 @@ def descent_sim(drymass, C_d, A, alt_initial, dt):
         t += dt
         V_z += get_dV_z(drymass, get_net_force(drymass, C_d, A, V_z, get_Density(alt), get_Gravity(alt)), dt)
         alt += get_dP_t(V_z, dt)
-        print(alt)
     print(out_df)
     out_df.to_csv(Output_Path)
 
 def plot_descent(df): #needs work to be more comprehensive
     plt.xlabel("Time (s)")
-    plt.ylabel("Velocity (m/s)")
-    plt.title("Velocity vs. Time of Rocket Descent")
-    plt.plot(df["Time (s)"], df["Z-component Velocity (m/s)"])
+    plt.title("Kinematic Properties of Rocket Descent over Time")
+    x = df["Time (s)"]
+    for key in output_format.keys():
+        plt.plot(x, df[key], label=key, scaley=True) #needs work on scaling for multiple data sets
+    plt.legend()
+    plt.savefig("Kinematic Properties of Rocket Descent over Time")
     plt.show() #doesn't work in a codespace which is super annoying
 
 def main():
