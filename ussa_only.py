@@ -15,9 +15,68 @@ import ussa1976
 from scipy.integrate import quad
 
 Thrust_Curve_Path = "SuperLokiHeadBATES_thrust.csv"
+Output_Path = "descent_sim_output.csv"
+
+#constants
+earth_radius = 6356750 #meters
 
 def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
     ussa_df = ussa1976.compute(z).to_dataframe()
 
-#still working on this
+def get_Density(alt):
+    z = np.arange(alt, alt+1)
+    rho = ussa1976.compute(z).to_dataframe().iloc[0]["rho"]
+    return rho
+
+def get_Gravity(alt):
+    g = ((6.674*(10**-11))*(5.972*(10**24))/(((6.371*(10**6))+alt)**2))
+    return g
+
+def get_net_force(drymass, C_d, A, V_z, rho, g): #dry mass of rocket (kg), drag coefficient, cross-sectional area (m), z-component of velocity (m/s), air density (kg/(m^3)), gravity (m/s^2)
+    F_g = -drymass*g
+    F_air = 0.5*rho*(V_z**2)*C_d*A
+    F_net = F_g+F_air
+    return F_net #in newtons
+
+def get_dV_z(drymass, net_force, dt): #gets change in velocity
+    dV_z = (net_force/drymass)*dt
+    return dV_z
+
+def get_dP_t(V_z, dt): #gets change in position
+    dP_t = V_z*dt
+    return dP_t
+
+output_format = {
+    "Time (s)": [],
+    "Altitude (m)": [],
+    "Z-component Velocity (m/s)": [],
+    "Net Force (N)": [],
+    "Air Resistance (N)": [], 
+    "Air Density (kg/m^3)": [],
+    "Gravitational Force (N)": [],
+    "Gravitational Acceleration(m/s^2)": []
+}
+
+out_df = pd.DataFrame(output_format)
+
+def descent_sim(drymass, C_d, A, alt_initial, dt):
+    alt = alt_initial
+    t = 0
+    V_z = 0
+    while alt > 0:
+        #append row to dataframe
+        out_df.loc[len(out_df)] = [t, alt, V_z, get_net_force(drymass, C_d, A, V_z, get_Density(alt), get_Gravity(alt)), (get_net_force(drymass, C_d, A, V_z, get_Density(alt), get_Gravity(alt))+((get_Gravity(alt))*drymass)), get_Density(alt), ((get_Gravity(alt))*drymass), get_Gravity(alt)]
+        #update variables recursively, I don't know if the order is really correct
+        t += dt
+        V_z += get_dV_z(drymass, get_net_force(drymass, C_d, A, V_z, get_Density(alt), get_Gravity(alt)), dt)
+        alt += get_dP_t(V_z, dt)
+        print(alt)
+    print(out_df)
+    out_df.to_csv(Output_Path)
+
+def main():
+    descent_sim(20, 0.9, 0.005, 100000, 1)
+
+if __name__ == "__main__":
+    main()
