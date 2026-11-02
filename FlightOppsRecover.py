@@ -349,8 +349,8 @@ def main():
             print("One of your selection inputs was invalid. Try again and enter only an integer 1-6")
             print(f"You entered: {selection}")
     print()
-    print("USSA 1976 Library Calculations:")
-    test_ussa(0, 120000, 100)
+    #print("USSA 1976 Library Calculations:")
+    #test_ussa(0, 120000, 100)
     print()
     answer = input("End of calculations. Would you like to run this program again? (Y/N): ")
     return answer.strip().upper() in {"Y", "YES"}
