@@ -29,7 +29,7 @@ def get_Density(alt):
     rho = ussa1976.compute(z).to_dataframe().iloc[0]["rho"]
     return rho
 
-def get_Gravity(alt):
+def get_Gravity(alt): #this formula a lil sus
     g = ((6.674*(10**-11))*(5.972*(10**24))/(((6.371*(10**6))+alt)**2))
     return g
 
@@ -47,7 +47,7 @@ def get_dP_t(V_z, dt): #gets change in position
     dP_t = V_z*dt
     return dP_t
 
-output_format = {
+output_format = { #formats dataframe output
     "Time (s)": [],
     "Altitude (m)": [],
     "Z-component Velocity (m/s)": [],
@@ -75,8 +75,16 @@ def descent_sim(drymass, C_d, A, alt_initial, dt):
     print(out_df)
     out_df.to_csv(Output_Path)
 
+def plot_descent(df): #needs work to be more comprehensive
+    plt.xlabel("Time (s)")
+    plt.ylabel("Velocity (m/s)")
+    plt.title("Velocity vs. Time of Rocket Descent")
+    plt.plot(df["Time (s)"], df["Z-component Velocity (m/s)"])
+    plt.show() #doesn't work in a codespace which is super annoying
+
 def main():
-    descent_sim(20, 0.9, 0.005, 100000, 1)
+    descent_sim(20, 0.9, 0.005, 100000, 0.5)
+    plot_descent(out_df)
 
 if __name__ == "__main__":
     main()
