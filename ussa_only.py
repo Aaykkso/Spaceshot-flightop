@@ -6,6 +6,8 @@ In other words, we control the altitude step.
 
 import math
 import sys
+import pathlib
+from pathlib import Path
 import scipy
 import inspect
 import matplotlib.pyplot as plt
@@ -13,6 +15,11 @@ import numpy as np
 import pandas as pd
 import ussa1976
 from scipy.integrate import quad
+from scipy.interpolate import interp1d
+
+_z_lookup = np.arange(0, 120001, 1)
+_ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
+_rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
 Thrust_Curve_Path = "SuperLokiHeadBATES_thrust.csv"
 Output_Path = "descent_sim_output.csv"
@@ -24,9 +31,26 @@ def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
     ussa_df = ussa1976.compute(z).to_dataframe()
 
+"""
 def get_Density(alt):
     z = np.arange(alt, alt+1)
     rho = ussa1976.compute(z).to_dataframe().iloc[0]["rho"]
+    return rho
+"""
+
+"""
+def get_Density(alt):
+    ds = ussa1976.compute(
+        z=np.array([alt]),
+        variables=["rho"]
+    )
+
+    return ds["rho"].values[0]
+"""
+
+def get_Density(alt):
+    """Returns air density at a given altitude using the pre-computed interpolator."""
+    rho = float(_rho_interp(alt))
     return rho
 
 def get_Gravity(alt): #this formula a lil sus
@@ -76,13 +100,17 @@ def descent_sim(drymass, C_d, A, alt_initial, dt):
 
 def plot_descent(df): #needs work to be more comprehensive
     plt.xlabel("Time (s)")
-    plt.title("Kinematic Properties of Rocket Descent over Time")
     x = df["Time (s)"]
+    output_dir = Path(__file__).resolve().parent / "plots"
+    output_dir.mkdir(parents=True, exist_ok=True)
     for key in output_format.keys():
-        plt.plot(x, df[key], label=key, scaley=True) #needs work on scaling for multiple data sets
-    plt.legend()
-    plt.savefig("Kinematic Properties of Rocket Descent over Time")
-    plt.show() #doesn't work in a codespace which is super annoying
+        plt.title(f"{str(key)} vs. Time")
+        plt.ylabel(str(key))
+        plt.grid(both=True)
+        plt.tight_layout()
+        plt.figure(figsize=(10, 8))
+        plt.plot(x, df[key], label=key)
+        plt.savefig(output_dir / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time")
 
 def main():
     descent_sim(20, 0.9, 0.005, 100000, 0.5)
