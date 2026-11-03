@@ -14,31 +14,29 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import ussa1976
+import datetime
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
 
-_z_lookup = np.arange(0, 120001, 1)
+_z_lookup = np.arange(0, 150001, 1)
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
 Thrust_Curve_Path = "SuperLokiHeadBATES_thrust.csv"
 Output_Path = "descent_sim_output.csv"
 
-#constants
-earth_radius = 6356750 #meters
-
 def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
     ussa_df = ussa1976.compute(z).to_dataframe()
 
 """
+#Old density functions:
+
 def get_Density(alt):
     z = np.arange(alt, alt+1)
     rho = ussa1976.compute(z).to_dataframe().iloc[0]["rho"]
     return rho
-"""
 
-"""
 def get_Density(alt):
     ds = ussa1976.compute(
         z=np.array([alt]),
@@ -99,21 +97,26 @@ def descent_sim(drymass, C_d, A, alt_initial, dt):
     out_df.to_csv(Output_Path)
 
 def plot_descent(df): #needs work to be more comprehensive
-    plt.xlabel("Time (s)")
     x = df["Time (s)"]
-    output_dir = Path(__file__).resolve().parent / "plots"
+    output_dir = Path(__file__).resolve().parent / "Kinematic Descent Plots"
     output_dir.mkdir(parents=True, exist_ok=True)
     for key in output_format.keys():
-        plt.title(f"{str(key)} vs. Time")
-        plt.ylabel(str(key))
-        plt.grid(both=True)
-        plt.tight_layout()
-        plt.figure(figsize=(10, 8))
-        plt.plot(x, df[key], label=key)
-        plt.savefig(output_dir / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time")
+        if str(key) != "Time (s)":
+            plt.figure(figsize=(10, 8))
+            plt.title(f"{str(key)} vs. Time")
+            plt.xlabel("Time (s)", fontsize=12, labelpad=10)
+            plt.ylabel(str(key), fontsize=12, labelpad=10)
+            plt.grid()
+            plt.plot(x, df[key], label=key)
+            plt.tight_layout()
+            plt.subplots_adjust(left=0.4, bottom=0.4)
+            plt.savefig(output_dir / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_({datetime.datetime.now().replace(microsecond=0)}).png", bbox_inches="tight")
 
 def main():
-    descent_sim(20, 0.9, 0.005, 100000, 0.5)
+    #drymass of dart = 6.12kg according to schematics, we will need to update this accordingly to any modifications
+    #max altitude (according to RAS Aero) is 123.5km
+    #0.292 m^2 = parachute with 24in diameter
+    descent_sim(6.12, 0.97, 0.292, 123505.57, 0.5) 
     plot_descent(out_df)
 
 if __name__ == "__main__":
