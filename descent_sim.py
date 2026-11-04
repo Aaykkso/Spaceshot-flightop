@@ -5,6 +5,7 @@ In other words, we control the altitude step.
 """
 
 import math
+import random as rdm
 import sys
 import pathlib
 from pathlib import Path
@@ -18,7 +19,8 @@ import datetime
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
 
-_z_lookup = np.arange(0, 150001, 1)
+max_alt_lookup = 150000
+_z_lookup = np.arange(0, (max_alt_lookup+1), 1)
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
@@ -82,6 +84,58 @@ output_format = { #formats dataframe output
 
 out_df = pd.DataFrame(output_format)
 
+wind_vector_format = { #dataframe for wind vector
+    "Altitude (m)": [],
+    "V_x (m/s)": [],
+    "V_y (m/s)": []
+}
+
+wind_grad_format = { #dataframe for gradient of wind vector
+    "Altitude (m)": [],
+    "dV_x/dAlt": [],
+    "dV_y/dAlt": []
+}
+
+"""
+A note about build_wind_grad():
+This function builds random gradient vectors. 
+By "gradient" vectors, I mean, the change in x and y wind velocity per meter of increased altitude.
+Obviously, this is not accurate to how an actual wind gradient would work with respect to altitude, but it's a good placeholder for now.
+Since we are ultimately building a monte carlo sim, the final product will still need randomness in the wind vectors, just not total randomness. 
+"""
+def build_wind_grad(max_mag): #max_mag = max magnitude of a single vector component
+    df = pd.DataFrame(wind_grad_format)
+    df["Altitude (m)"] = _z_lookup #refer to top of code
+    df["dV_x/dAlt"] = (pd.DataFrame(list(rdm.choices(range(-99, 100), k=len(df["Altitude (m)"])))))*(max_mag/100)
+    df["dV_y/dAlt"] = (pd.DataFrame(list(rdm.choices(range(-99, 100), k=len(df["Altitude (m)"])))))*(max_mag/100)
+    return df
+
+"""
+A note about build_wind_vector():
+This function builds 2-dimensional wind vectors (x and y components) in a 1-dimensional  vector field (altitude).
+The seedx/seedy are vector components for wind at sea level. 
+The grad is the gradient vector field (derivative of vector components with respect to altitude). See function above. 
+Outputs dataframe of altitude, x-wind vector component, and y-wind vector component. 
+"""
+
+def build_wind_vector(seedx, seedy, grad): 
+    df = pd.DataFrame({"Altitude (m)": _z_lookup})
+    df["V_x (m/s)"] = np.nan
+    df["V_y (m/s)"] = np.nan
+
+    df.loc[0, "V_x (m/s)"] = seedx
+    df.loc[0, "V_y (m/s)"] = seedy
+
+    for i in range(1, (max_alt_lookup + 1)):
+        df.loc[i, "V_x (m/s)"] = (
+            df.loc[i - 1, "V_x (m/s)"] + grad.loc[i, "dV_x/dAlt"]
+        )
+        df.loc[i, "V_y (m/s)"] = (
+            df.loc[i - 1, "V_y (m/s)"] + grad.loc[i, "dV_y/dAlt"]
+        )
+
+    return df
+
 def descent_sim(drymass, C_d, A, alt_initial, dt):
     alt = alt_initial
     t = 0
@@ -118,6 +172,10 @@ def main():
     #0.292 m^2 = parachute with 24in diameter
     descent_sim(6.12, 0.97, 0.292, 123505.57, 0.5) 
     plot_descent(out_df)
+    #works in progress:
+    print(build_wind_grad(0.001))
+    print(build_wind_vector(10, 10, build_wind_grad(0.001)))
 
 if __name__ == "__main__":
     main()
+
