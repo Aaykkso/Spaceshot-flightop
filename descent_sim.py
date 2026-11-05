@@ -16,11 +16,13 @@ import numpy as np
 import pandas as pd
 import ussa1976
 import datetime
+from datetime import datetime
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
 
 max_alt_lookup = 150000
 _z_lookup = np.arange(0, (max_alt_lookup+1), 1)
+# Precompute density values so each simulation step can use interpolation.
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
@@ -31,55 +33,62 @@ def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
     ussa_df = ussa1976.compute(z).to_dataframe()
 
-"""
-#Old density functions:
-
-def get_Density(alt):
-    z = np.arange(alt, alt+1)
-    rho = ussa1976.compute(z).to_dataframe().iloc[0]["rho"]
-    return rho
-
-def get_Density(alt):
-    ds = ussa1976.compute(
-        z=np.array([alt]),
-        variables=["rho"]
-    )
-
-    return ds["rho"].values[0]
-"""
-
 def get_Density(alt):
     """Returns air density at a given altitude using the pre-computed interpolator."""
     rho = float(_rho_interp(alt))
     return rho
 
 def get_Gravity(alt): #this formula a lil sus
+    """Return gravitational acceleration at altitude ``alt`` in meters."""
     g = ((6.674*(10**-11))*(5.972*(10**24))/(((6.371*(10**6))+alt)**2))
     return g
 
-def get_net_force(drymass, C_d, A, V_z, rho, g): #dry mass of rocket (kg), drag coefficient, cross-sectional area (m), z-component of velocity (m/s), air density (kg/(m^3)), gravity (m/s^2)
-    F_g = -drymass*g
-    F_air = 0.5*rho*(V_z**2)*C_d*A
-    F_net = F_g+F_air
-    return F_net #in newtons
+def get_g_force(drymass, alt):
+    """Return the signed gravitational force on the vehicle at altitude ``alt``."""
+    F_g = -get_Gravity(alt)*drymass
+    return F_g
 
-def get_dV_z(drymass, net_force, dt): #gets change in velocity
-    dV_z = (net_force/drymass)*dt
-    return dV_z
+def get_force_comp(C_d, A, vector, rho): #gets component force of air resistance
+    """Return the drag-force magnitude for one velocity component."""
+    F = 0.5*rho*C_d*A*(vector**2)
+    return F
 
-def get_dP_t(V_z, dt): #gets change in position
-    dP_t = V_z*dt
-    return dP_t
+def get_z_net(C_d, A, vector, rho, drymass, alt):
+    """Combine vertical drag and gravity to get the net vertical force."""
+    F_z_net = get_force_comp(C_d, A, vector, rho) + get_g_force(drymass, alt)
+    return F_z_net
 
-output_format = { #formats dataframe output
+def get_f_net_mag(F_x, F_y, F_z):
+    """Return the magnitude of the resultant force from its three components."""
+    F_net = math.sqrt((F_x**2)+(F_y**2)+(F_z**2))
+    return F_net
+
+def get_dV(drymass, F_vector, dt): #gets change in velocity
+    """Return the velocity change from force ``F_vector`` over timestep ``dt``."""
+    dV = (F_vector/drymass)*dt
+    return dV
+
+def get_dP(V, dt): #gets change in position
+    """Return the position change at velocity ``V`` over timestep ``dt``."""
+    dP = V*dt
+    return dP
+
+# Columns recorded for each simulation timestep.
+output_format = {
     "Time (s)": [],
-    "Altitude (m)": [],
+    "X-position (m)": [],
+    "Y-position (m)": [],
+    "Altitude (m)": [], #aka the z-position
+    "X-component Velocity (m/s)": [],
+    "Y-component Velocity (m/s)": [],
     "Z-component Velocity (m/s)": [],
-    "Net Force (N)": [],
-    "Air Resistance (N)": [], 
     "Air Density (kg/m^3)": [],
     "Gravitational Force (N)": [],
-    "Gravitational Acceleration(m/s^2)": []
+    "Gravitational Acceleration(m/s^2)": [],
+    "X-component Wind Force (N)": [],
+    "Y-component Wind Force (N)": [],
+    "Z-component Wind Force (N)": [],
+    "Net Force (N)": [],
 }
 
 out_df = pd.DataFrame(output_format)
@@ -104,6 +113,7 @@ Obviously, this is not accurate to how an actual wind gradient would work with r
 Since we are ultimately building a monte carlo sim, the final product will still need randomness in the wind vectors, just not total randomness. 
 """
 def build_wind_grad(max_mag): #max_mag = max magnitude of a single vector component
+    """Generate random horizontal wind-velocity gradients over the altitude lookup."""
     df = pd.DataFrame(wind_grad_format)
     df["Altitude (m)"] = _z_lookup #refer to top of code
     df["dV_x/dAlt"] = (pd.DataFrame(list(rdm.choices(range(-99, 100), k=len(df["Altitude (m)"])))))*(max_mag/100)
@@ -119,6 +129,7 @@ Outputs dataframe of altitude, x-wind vector component, and y-wind vector compon
 """
 
 def build_wind_vector(seedx, seedy, grad): 
+    """Build horizontal wind components by accumulating gradients from sea level."""
     df = pd.DataFrame({"Altitude (m)": _z_lookup})
     df["V_x (m/s)"] = np.nan
     df["V_y (m/s)"] = np.nan
@@ -136,24 +147,58 @@ def build_wind_vector(seedx, seedy, grad):
 
     return df
 
-def descent_sim(drymass, C_d, A, alt_initial, dt):
-    alt = alt_initial
+def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wind_seedy, Wind_grad_mag, dt):
+    """Simulate descent in fixed timesteps and save the recorded states to CSV.
+
+    ``dt`` is the simulation timestep in seconds; the wind field is generated
+    from the horizontal seed velocities and the maximum gradient magnitude.
+    """
+    time_est = 57.40646 + (1.815075/dt)
+    print(f"Starting descent simulation. This will take approximately {time_est:.0f} seconds to complete.") #needs work. A time estimate will be helpful for optimization and heavy-duty sims down the road.
+    sim_time_initial = datetime.now()
     t = 0
+    x = 0
+    y = 0
+    alt = alt_initial
+    V_x = 0
+    V_y = 0
     V_z = 0
+    Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
+    print("Wind vectors built. Beginning simulaton...")
+    sim_time_building = datetime.now()
     while alt > 0:
-        #append row to dataframe
-        out_df.loc[len(out_df)] = [t, alt, V_z, get_net_force(drymass, C_d, A, V_z, get_Density(alt), get_Gravity(alt)), (get_net_force(drymass, C_d, A, V_z, get_Density(alt), get_Gravity(alt))+((get_Gravity(alt))*drymass)), get_Density(alt), ((get_Gravity(alt))*drymass), get_Gravity(alt)]
+        # Record the current state before advancing to the next timestep.
+        #empty strings are a work in progress.
+        rho = get_Density(alt)
+        # Wind values are looked up at the nearest whole-meter altitude.
+        Wind_x = Wind_vectors.loc[(round(alt, 0)), "V_x (m/s)"]
+        Wind_y = Wind_vectors.loc[(round(alt, 0)), "V_y (m/s)"]
+        F_x = get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho)
+        F_y = get_force_comp(C_d_lat, A_lat, (Wind_y-V_y), rho)
+        F_z = get_force_comp(C_d_z, A_z, V_z, rho)
+        out_df.loc[len(out_df)] = [t, x, y, alt, V_x, V_y, V_z, rho, get_g_force(drymass, alt), get_Gravity(alt), F_x, F_y, F_z, get_f_net_mag(F_x, F_y, F_z)]
         #update variables recursively, I don't know if the order is really correct
         t += dt
-        V_z += get_dV_z(drymass, get_net_force(drymass, C_d, A, V_z, get_Density(alt), get_Gravity(alt)), dt)
-        alt += get_dP_t(V_z, dt)
+        V_x += get_dV(drymass, get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho), dt)
+        V_y += get_dV(drymass, get_force_comp(C_d_lat, A_lat, (Wind_y-V_y), rho), dt)
+        V_z += get_dV(drymass, get_z_net(C_d_z, A_z, V_z, rho, drymass, alt), dt)
+        x += get_dP(V_x, dt)
+        y += get_dP(V_y, dt)
+        alt += get_dP(V_z, dt)
     print(out_df)
+    total_time = (datetime.now()-sim_time_initial).total_seconds()
+    sim_time = (datetime.now()-sim_time_building).total_seconds()
+    build_time = total_time-sim_time
+    print(f"That took a total of {total_time:.0f} seconds. {build_time:.0f} seconds spent on building wind vectors, {sim_time:.0f} seconds spent on the actual sim.")
     out_df.to_csv(Output_Path)
 
 def plot_descent(df): #needs work to be more comprehensive
+    """Save a time-series plot for each recorded simulation quantity."""
     x = df["Time (s)"]
     output_dir = Path(__file__).resolve().parent / "Kinematic Descent Plots"
     output_dir.mkdir(parents=True, exist_ok=True)
+    for plot_path in output_dir.glob("*_vs_Time_*.png"):
+        plot_path.unlink()
     for key in output_format.keys():
         if str(key) != "Time (s)":
             plt.figure(figsize=(10, 8))
@@ -164,18 +209,15 @@ def plot_descent(df): #needs work to be more comprehensive
             plt.plot(x, df[key], label=key)
             plt.tight_layout()
             plt.subplots_adjust(left=0.4, bottom=0.4)
-            plt.savefig(output_dir / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_({datetime.datetime.now().replace(microsecond=0)}).png", bbox_inches="tight")
+            plt.savefig(output_dir / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_({datetime.now().replace(microsecond=0)}).png", bbox_inches="tight")
 
 def main():
     #drymass of dart = 6.12kg according to schematics, we will need to update this accordingly to any modifications
     #max altitude (according to RAS Aero) is 123.5km
     #0.292 m^2 = parachute with 24in diameter
-    descent_sim(6.12, 0.97, 0.292, 123505.57, 0.5) 
+    print()
+    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, 10, 10, 0.01, 1)
     plot_descent(out_df)
-    #works in progress:
-    print(build_wind_grad(0.001))
-    print(build_wind_vector(10, 10, build_wind_grad(0.001)))
 
 if __name__ == "__main__":
     main()
-
