@@ -15,6 +15,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import ussa1976
+import rocketpy
+from rocketpy import Environment, Rocket, Flight, Parachute
 import datetime
 from datetime import datetime
 from scipy.integrate import quad
@@ -50,17 +52,17 @@ def get_g_force(drymass, alt):
 
 def get_force_comp(C_d, A, vector, rho): #gets component force of air resistance
     """Return the drag-force magnitude for one velocity component."""
-    F = 0.5*rho*C_d*A*(vector**2) #NEEDS FIXING, must be directional
+    F = 0.5*rho*C_d*A*(vector*(abs(vector)))
     return F
 
 def get_z_net(C_d, A, vector, rho, drymass, alt):
     """Combine vertical drag and gravity to get the net vertical force."""
-    F_z_net = get_force_comp(C_d, A, vector, rho) + get_g_force(drymass, alt)
+    F_z_net = get_force_comp(C_d, A, -vector, rho) + get_g_force(drymass, alt) #get_force_comp must have -vector since the z-wind is the opposite direction relative to rocket velocity.  
     return F_z_net
 
 def get_f_net_mag(F_x, F_y, F_z):
     """Return the magnitude of the resultant force from its three components."""
-    F_net = math.sqrt((F_x**2)+(F_y**2)+(F_z**2)) #NEEDS FIXING
+    F_net = math.sqrt((F_x**2)+(F_y**2)+(F_z**2)) 
     return F_net
 
 def get_dV(drymass, F_vector, dt): #gets change in velocity
@@ -88,7 +90,7 @@ output_format = {
     "X-component Wind Force (N)": [],
     "Y-component Wind Force (N)": [],
     "Z-component Wind Force (N)": [],
-    "Net Force (N)": [],
+    "Net Force Magnitude (N)": [],
 }
 
 out_df = pd.DataFrame(output_format)
@@ -175,8 +177,8 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wi
         Wind_y = Wind_vectors.loc[(round(alt, 0)), "V_y (m/s)"]
         F_x = get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho)
         F_y = get_force_comp(C_d_lat, A_lat, (Wind_y-V_y), rho)
-        F_z = get_force_comp(C_d_z, A_z, V_z, rho)
-        out_df.loc[len(out_df)] = [t, x, y, alt, V_x, V_y, V_z, rho, get_g_force(drymass, alt), get_Gravity(alt), F_x, F_y, F_z, get_f_net_mag(F_x, F_y, F_z)]
+        F_z = get_force_comp(C_d_z, A_z, -V_z, rho)
+        out_df.loc[len(out_df)] = [t, x, y, alt, V_x, V_y, V_z, rho, get_g_force(drymass, alt), get_Gravity(alt), F_x, F_y, F_z, get_f_net_mag(F_x, F_y, (F_z+get_g_force(drymass, alt)))]
         #update variables recursively, I don't know if the order is really correct
         t += dt
         V_x += get_dV(drymass, get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho), dt)
@@ -216,7 +218,7 @@ def main():
     #max altitude (according to RAS Aero) is 123.5km
     #0.292 m^2 = parachute with 24in diameter
     print()
-    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, 10, 10, 0.01, 1)
+    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, 10, 10, 0.01, 0.01)
     plot_descent(out_df)
 
 if __name__ == "__main__":
