@@ -50,7 +50,7 @@ def get_g_force(drymass, alt):
 
 def get_force_comp(C_d, A, vector, rho): #gets component force of air resistance
     """Return the drag-force magnitude for one velocity component."""
-    F = 0.5*rho*C_d*A*(vector**2)
+    F = 0.5*rho*C_d*A*(vector**2) #NEEDS FIXING, must be directional
     return F
 
 def get_z_net(C_d, A, vector, rho, drymass, alt):
@@ -60,7 +60,7 @@ def get_z_net(C_d, A, vector, rho, drymass, alt):
 
 def get_f_net_mag(F_x, F_y, F_z):
     """Return the magnitude of the resultant force from its three components."""
-    F_net = math.sqrt((F_x**2)+(F_y**2)+(F_z**2))
+    F_net = math.sqrt((F_x**2)+(F_y**2)+(F_z**2)) #NEEDS FIXING
     return F_net
 
 def get_dV(drymass, F_vector, dt): #gets change in velocity
