@@ -149,13 +149,16 @@ def build_wind_vector(seedx, seedy, grad):
 
     return df
 
-def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wind_seedy, Wind_grad_mag, dt):
+def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wind_seedy, Wind_grad_mag, toggle_wind_bool, dt):
     """Simulate descent in fixed timesteps and save the recorded states to CSV.
 
     ``dt`` is the simulation timestep in seconds; the wind field is generated
     from the horizontal seed velocities and the maximum gradient magnitude.
     """
-    time_est = 57.40646 + (1.815075/dt)
+    if toggle_wind_bool:
+        time_est = 57.40646 + (1.815075/dt)
+    else:
+        time_est = (1.815075/dt)
     print(f"Starting descent simulation. This will take approximately {time_est:.0f} seconds to complete.") #needs work. A time estimate will be helpful for optimization and heavy-duty sims down the road.
     sim_time_initial = datetime.now()
     t = 0
@@ -165,8 +168,12 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wi
     V_x = 0
     V_y = 0
     V_z = 0
-    Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
-    print("Wind vectors built. Beginning simulaton...")
+    if toggle_wind_bool: #allows us to turn on/off the wind vector thing
+        Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
+        print("Wind vectors built. Beginning simulaton...")
+    else:
+        Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
+        Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})
     sim_time_building = datetime.now()
     while alt > 0:
         # Record the current state before advancing to the next timestep.
@@ -191,7 +198,10 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wi
     total_time = (datetime.now()-sim_time_initial).total_seconds()
     sim_time = (datetime.now()-sim_time_building).total_seconds()
     build_time = total_time-sim_time
-    print(f"That took a total of {total_time:.0f} seconds. {build_time:.0f} seconds spent on building wind vectors, {sim_time:.0f} seconds spent on the actual sim.")
+    if toggle_wind_bool:
+        print(f"That took a total of {total_time:.0f} seconds. {build_time:.0f} seconds spent on building wind vectors, {sim_time:.0f} seconds spent on the actual sim.")
+    else:
+        print(f"That took a total of {total_time:.0f} seconds.")
     out_df.to_csv(Output_Path)
 
 def plot_descent(df): #needs work to be more comprehensive
@@ -218,7 +228,7 @@ def main():
     #max altitude (according to RAS Aero) is 123.5km
     #0.292 m^2 = parachute with 24in diameter
     print()
-    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, 10, 10, 0.01, 0.01)
+    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, 10, 10, 0.01, False, 0.01)
     plot_descent(out_df)
 
 if __name__ == "__main__":
