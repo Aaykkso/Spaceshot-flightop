@@ -17,11 +17,25 @@ import pandas as pd
 import ussa1976
 import rocketpy
 from rocketpy import Environment, Rocket, Flight, Parachute
-import pyHWM14
+#for pyhwm2014, you must use .venv313. Use this interpreter path: /workspaces/Spaceshot-flightop/pyHWM14/.venv313/bin/python
+from pyhwm2014 import HWM14
 import datetime
 from datetime import datetime
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
+
+"""SUPER DUPER IMPORTANT!!!
+Use this interpreter path or nothing works:
+
+/workspaces/Spaceshot-flightop/pyHWM14/.venv313/bin/python
+
+go to run commands > Python: Select Interpreter > Enter interpreter path... > paste the path above.
+
+Basically, this code uses a butload of different libraries. 
+Some of these libraries don't get updated frequently along with python.
+To work around this, we have to set up a virtual environment (venv) that emulates python 3.13
+If you try to use a different interpreter, python won't be able to find the libraries. 
+"""
 
 max_alt_lookup = 150000
 apogee = 123505.57 #RAS Aero apogee in m
@@ -49,6 +63,25 @@ env.set_atmospheric_model( #real University of Wyoming measured metereological d
     file="https://weather.uwyo.edu/wsgi/sounding?datetime=2026-11-16%2012:00:00&id=72365&src=BUFR&type=TEXT:LIST"
     #should use sondehub instead maybe
 )
+
+hwm = HWM14(
+    altlim=[0, 150], #note that hwm works in km, not m
+    altstp=1,
+
+    year=2026,
+    day=321,
+    ut=19.0,
+
+    glat=32.0,
+    glon=-106.0,
+
+    ap=[-1, 10],
+    option=1,
+    verbose=False
+)
+
+hwmV_x = hwm.Uwind
+hwmV_y = hwm.Vwind
 
 def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
@@ -100,8 +133,10 @@ output_format = {
     "X-position (m)": [],
     "Y-position (m)": [],
     "Altitude (m)": [], #aka the z-position
-    "X-component Velocity (m/s)": [],
-    "Y-component Velocity (m/s)": [],
+    "X-component Wind Velocity (m/s)": [],
+    "Y-component Wind Velocity (m/s)": [],
+    "X-component Velocity of Dart (m/s)": [],
+    "Y-component Velocity of Dart (m/s)": [],
     "Z-component Velocity (m/s)": [],
     "Air Density (kg/m^3)": [],
     "Gravitational Force (N)": [],
@@ -120,6 +155,14 @@ wind_vector_format = { #dataframe for wind vector
 
 out_df = pd.DataFrame(output_format)
 
+"""A note about build_wind_vector_uwyoming:
+
+This wind vector generator is now a hybrid of u wyoming radiosonde and nasa's HWM2014. The transition between the two occurs at maxalt.
+Like many other things in this script, we need to make the wind vectors interpolated. 
+
+Optimization is also in the gutter so that will need fixed before attempting monte carlo scale computing (what else is new)
+"""
+
 def build_wind_vector_uwyoming(minalt, maxalt):
     """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
     df = pd.DataFrame({"Altitude (m)": _z_lookup})
@@ -133,13 +176,13 @@ def build_wind_vector_uwyoming(minalt, maxalt):
         df.loc[alt, "V_y (m/s)"] = (
             env.wind_velocity_y(alt)
         )
-
+    
     for alt in range((maxalt+1), max_alt_lookup):
         df.loc[alt, "V_x (m/s)"] = (
-            0
+            hwmV_x[round(alt/1000)] #hwm works in km not m
         )
         df.loc[alt, "V_y (m/s)"] = (
-            0
+            hwmV_y[round(alt/1000)]
         )
 
     return df
@@ -181,7 +224,7 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, toggle_wind_bo
         F_x = get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho)
         F_y = get_force_comp(C_d_lat, A_lat, (Wind_y-V_y), rho)
         F_z = get_force_comp(C_d_z, A_z, -V_z, rho)
-        out_df.loc[len(out_df)] = [t, x, y, alt, V_x, V_y, V_z, rho, get_g_force(drymass, alt), get_Gravity(alt), F_x, F_y, F_z, get_f_net_mag(F_x, F_y, (F_z+get_g_force(drymass, alt)))]
+        out_df.loc[len(out_df)] = [t, x, y, alt, Wind_x, Wind_y, V_x, V_y, V_z, rho, get_g_force(drymass, alt), get_Gravity(alt), F_x, F_y, F_z, get_f_net_mag(F_x, F_y, (F_z+get_g_force(drymass, alt)))]
         #update variables recursively, I don't know if the order is really correct
         t += dt
         V_x += get_dV(drymass, get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho), dt)
