@@ -17,6 +17,7 @@ import pandas as pd
 import ussa1976
 import rocketpy
 from rocketpy import Environment, Rocket, Flight, Parachute
+import sondehub
 import datetime
 from datetime import datetime
 from scipy.integrate import quad
@@ -24,25 +25,29 @@ from scipy.interpolate import interp1d
 
 max_alt_lookup = 150000
 apogee = 123505.57 #RAS Aero apogee in m
+spaceport_groundalt = 1402 #ground altitude of spaceport america, in m
 _z_lookup = np.arange(0, (max_alt_lookup+1), 1)
 # Precompute density values so each simulation step can use interpolation.
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
-Thrust_Curve_Path = "SuperLokiHeadBATES_thrust.csv"
+Thrust_Curve_Path = "SuperLokiHeadBATES_thrust.csv" #not used currently
 Output_Path = "descent_sim_output.csv"
 
 spaceport_latlong = "32.9861293888 -106.97166278" #lat long coords of spaceport america. This is just a string do not actually use this variable. 
 
+today = datetime.now()
+
 env = Environment(
     latitude=32.9861293888,
     longitude=-106.97166278,
-    date=(2026, 11, 16, 12) #replace with actual date of desired observations (would use datetime but im lazy)
+    date=(today.year, today.month, today.day, 12) 
 )
 
 env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reaches 32976m altitude. 
     type="wyoming_sounding",
     file="https://weather.uwyo.edu/wsgi/sounding?datetime=2026-11-16%2012:00:00&id=72365&src=BUFR&type=TEXT:LIST"
+    #should use sondehub instead maybe
 )
 
 def ussa_df(low, high, step): #geometric? altitude in meters
@@ -107,61 +112,13 @@ output_format = {
     "Net Force Magnitude (N)": [],
 }
 
-out_df = pd.DataFrame(output_format)
-
 wind_vector_format = { #dataframe for wind vector
     "Altitude (m)": [],
     "V_x (m/s)": [],
     "V_y (m/s)": []
 }
 
-wind_grad_format = { #dataframe for gradient of wind vector
-    "Altitude (m)": [],
-    "dV_x/dAlt": [],
-    "dV_y/dAlt": []
-}
-
-"""
-A note about build_wind_grad():
-This function builds random gradient vectors. 
-By "gradient" vectors, I mean, the change in x and y wind velocity per meter of increased altitude.
-Obviously, this is not accurate to how an actual wind gradient would work with respect to altitude, but it's a good placeholder for now.
-Since we are ultimately building a monte carlo sim, the final product will still need randomness in the wind vectors, just not total randomness. 
-"""
-def build_wind_grad(max_mag): #max_mag = max magnitude of a single vector component
-    """Generate random horizontal wind-velocity gradients over the altitude lookup."""
-    df = pd.DataFrame(wind_grad_format)
-    df["Altitude (m)"] = _z_lookup #refer to top of code
-    df["dV_x/dAlt"] = (pd.DataFrame(list(rdm.choices(range(-99, 100), k=len(df["Altitude (m)"])))))*(max_mag/100)
-    df["dV_y/dAlt"] = (pd.DataFrame(list(rdm.choices(range(-99, 100), k=len(df["Altitude (m)"])))))*(max_mag/100)
-    return df
-
-"""
-A note about build_wind_vector():
-This function builds 2-dimensional wind vectors (x and y components) in a 1-dimensional  vector field (altitude).
-The seedx/seedy are vector components for wind at sea level. 
-The grad is the gradient vector field (derivative of vector components with respect to altitude). See function above. 
-Outputs dataframe of altitude, x-wind vector component, and y-wind vector component. 
-"""
-
-def build_wind_vector(seedx, seedy, grad): 
-    """Build horizontal wind components by accumulating gradients from sea level."""
-    df = pd.DataFrame({"Altitude (m)": _z_lookup})
-    df["V_x (m/s)"] = np.nan
-    df["V_y (m/s)"] = np.nan
-
-    df.loc[0, "V_x (m/s)"] = seedx
-    df.loc[0, "V_y (m/s)"] = seedy
-
-    for i in range(1, (max_alt_lookup + 1)):
-        df.loc[i, "V_x (m/s)"] = (
-            df.loc[i - 1, "V_x (m/s)"] + grad.loc[i, "dV_x/dAlt"]
-        )
-        df.loc[i, "V_y (m/s)"] = (
-            df.loc[i - 1, "V_y (m/s)"] + grad.loc[i, "dV_y/dAlt"]
-        )
-
-    return df
+out_df = pd.DataFrame(output_format)
 
 def build_wind_vector_uwyoming(minalt, maxalt):
     """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
@@ -190,9 +147,9 @@ def build_wind_vector_uwyoming(minalt, maxalt):
 def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wind_seedy, Wind_grad_mag, toggle_wind_bool, dt):
     """Simulate descent in fixed timesteps and save the recorded states to CSV.
 
-    ``dt`` is the simulation timestep in seconds; the wind field is generated
-    from the horizontal seed velocities and the maximum gradient magnitude.
+    ``dt`` is the simulation timestep in seconds
     """
+
     if toggle_wind_bool:
         time_est = 57.40646 + (1.815075/dt)
     else:
@@ -208,13 +165,13 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wi
     V_z = 0
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
         #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
-        Wind_vectors = build_wind_vector_uwyoming(1619, 32976) #see uwyoming weather website
+        Wind_vectors = build_wind_vector_uwyoming(spaceport_groundalt, 32976) #see uwyoming weather website
         print("Wind vectors built. Beginning simulaton...")
     else:
         Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
         Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})
     sim_time_building = datetime.now()
-    while alt > 0:
+    while alt > spaceport_groundalt:
         # Record the current state before advancing to the next timestep.
         #empty strings are a work in progress.
         rho = get_Density(alt)
@@ -243,7 +200,7 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wi
         print(f"That took a total of {total_time:.0f} seconds.")
     out_df.to_csv(Output_Path)
 
-def plot_descent(df): #needs work to be more comprehensive
+def plot_descent(df): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time. 
     """Save a time-series plot for each recorded simulation quantity."""
     x = df["Time (s)"]
     output_dir = Path(__file__).resolve().parent / "Kinematic Descent Plots"
