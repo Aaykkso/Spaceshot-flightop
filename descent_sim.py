@@ -17,7 +17,6 @@ import pandas as pd
 import ussa1976
 import rocketpy
 from rocketpy import Environment, Rocket, Flight, Parachute
-import sondehub
 import datetime
 from datetime import datetime
 from scipy.integrate import quad
@@ -144,7 +143,7 @@ def build_wind_vector_uwyoming(minalt, maxalt):
 
     return df
 
-def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wind_seedy, Wind_grad_mag, toggle_wind_bool, dt):
+def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, toggle_wind_bool, dt):
     """Simulate descent in fixed timesteps and save the recorded states to CSV.
 
     ``dt`` is the simulation timestep in seconds
@@ -224,7 +223,7 @@ def main():
     #max altitude (according to RAS Aero) is 123.5km
     #0.292 m^2 = parachute with 24in diameter
     print()
-    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, 10, 10, 0.01, True, 0.1)
+    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, True, 0.1)
     plot_descent(out_df)
 
 if __name__ == "__main__":
