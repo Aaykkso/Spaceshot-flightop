@@ -23,6 +23,7 @@ from scipy.integrate import quad
 from scipy.interpolate import interp1d
 
 max_alt_lookup = 150000
+apogee = 123505.57 #RAS Aero apogee in m
 _z_lookup = np.arange(0, (max_alt_lookup+1), 1)
 # Precompute density values so each simulation step can use interpolation.
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
@@ -30,6 +31,19 @@ _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linea
 
 Thrust_Curve_Path = "SuperLokiHeadBATES_thrust.csv"
 Output_Path = "descent_sim_output.csv"
+
+spaceport_latlong = "32.9861293888 -106.97166278" #lat long coords of spaceport america. This is just a string do not actually use this variable. 
+
+env = Environment(
+    latitude=32.9861293888,
+    longitude=-106.97166278,
+    date=(2026, 11, 16, 12) #replace with actual date of desired observations (would use datetime but im lazy)
+)
+
+env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reaches 32976m altitude. 
+    type="wyoming_sounding",
+    file="https://weather.uwyo.edu/wsgi/sounding?datetime=2026-11-16%2012:00:00&id=72365&src=BUFR&type=TEXT:LIST"
+)
 
 def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
@@ -149,6 +163,30 @@ def build_wind_vector(seedx, seedy, grad):
 
     return df
 
+def build_wind_vector_uwyoming(minalt, maxalt):
+    """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
+    df = pd.DataFrame({"Altitude (m)": _z_lookup})
+    df["V_x (m/s)"] = np.nan
+    df["V_y (m/s)"] = np.nan
+
+    for alt in range(minalt, (maxalt + 1)):
+        df.loc[alt, "V_x (m/s)"] = (
+            env.wind_velocity_x(alt)
+        )
+        df.loc[alt, "V_y (m/s)"] = (
+            env.wind_velocity_y(alt)
+        )
+
+    for alt in range((maxalt+1), max_alt_lookup):
+        df.loc[alt, "V_x (m/s)"] = (
+            0
+        )
+        df.loc[alt, "V_y (m/s)"] = (
+            0
+        )
+
+    return df
+
 def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wind_seedy, Wind_grad_mag, toggle_wind_bool, dt):
     """Simulate descent in fixed timesteps and save the recorded states to CSV.
 
@@ -169,7 +207,8 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, Wind_seedx, Wi
     V_y = 0
     V_z = 0
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
-        Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
+        #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
+        Wind_vectors = build_wind_vector_uwyoming(1619, 32976) #see uwyoming weather website
         print("Wind vectors built. Beginning simulaton...")
     else:
         Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
@@ -228,7 +267,7 @@ def main():
     #max altitude (according to RAS Aero) is 123.5km
     #0.292 m^2 = parachute with 24in diameter
     print()
-    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, 10, 10, 0.01, False, 0.1)
+    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, 10, 10, 0.01, True, 0.1)
     plot_descent(out_df)
 
 if __name__ == "__main__":
