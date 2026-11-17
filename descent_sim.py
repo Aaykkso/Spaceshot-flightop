@@ -17,6 +17,7 @@ import pandas as pd
 import ussa1976
 import rocketpy
 from rocketpy import Environment, Rocket, Flight, Parachute
+import pyHWM14
 import datetime
 from datetime import datetime
 from scipy.integrate import quad
@@ -223,7 +224,7 @@ def main():
     #max altitude (according to RAS Aero) is 123.5km
     #0.292 m^2 = parachute with 24in diameter
     print()
-    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, True, 0.1)
+    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, True, 1)
     plot_descent(out_df)
 
 if __name__ == "__main__":
