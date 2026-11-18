@@ -47,6 +47,7 @@ _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linea
 
 Thrust_Curve_Path = "SuperLokiHeadBATES_thrust.csv" #not used currently
 Output_Path = "descent_sim_output.csv"
+Summary_Path = "summary_stats.csv"
 
 spaceport_latlong = "32.9861293888 -106.97166278" #lat long coords of spaceport america. This is just a string do not actually use this variable. 
 
@@ -75,7 +76,7 @@ hwm = HWM14(
     glat=32.0,
     glon=-106.0,
 
-    ap=[-1, 10],
+    ap=[-1, 10], #some magnetic field stuff, not sure what it does or why it matters
     option=1,
     verbose=False
 )
@@ -147,13 +148,28 @@ output_format = {
     "Net Force Magnitude (N)": [],
 }
 
+out_df = pd.DataFrame(output_format)
+
+summary_format = { #summary stats for a simulation
+    "Trial No.": [],
+    "Simulated Date Seed": [],
+    "Touchdown X-coordinate (m)": [],
+    "Touchdown Y-coordinate (m)": [],
+    "Drift Radius (m)": [],
+    "Air Time (s)": [],
+    "Ground Wind Speed (m/s)": [],
+    "Ground Wind Heading (°CWN)": [],
+}
+
+summary_df = pd.DataFrame(summary_format)
+
 wind_vector_format = { #dataframe for wind vector
     "Altitude (m)": [],
     "V_x (m/s)": [],
     "V_y (m/s)": []
 }
 
-out_df = pd.DataFrame(output_format)
+wind_global = pd.DataFrame({}) #used for summary stats
 
 """A note about build_wind_vector_uwyoming:
 
@@ -163,7 +179,7 @@ Like many other things in this script, we need to make the wind vectors interpol
 Optimization is also in the gutter so that will need fixed before attempting monte carlo scale computing (what else is new)
 """
 
-def build_wind_vector_uwyoming(minalt, maxalt):
+def build_wind_vector(minalt, maxalt):
     """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
     df = pd.DataFrame({"Altitude (m)": _z_lookup})
     df["V_x (m/s)"] = np.nan
@@ -177,15 +193,43 @@ def build_wind_vector_uwyoming(minalt, maxalt):
             env.wind_velocity_y(alt)
         )
     
-    for alt in range((maxalt+1), max_alt_lookup):
-        df.loc[alt, "V_x (m/s)"] = (
-            hwmV_x[round(alt/1000)] #hwm works in km not m
+    hwm_altitudes_km = np.arange(np.asarray(hwmV_x).size)
+    hwm_altitudes_m = hwm_altitudes_km * 1000
+
+    for alt in range((maxalt + 1), (max_alt_lookup + 1)):
+        df.loc[alt, "V_x (m/s)"] = np.interp(
+            alt, hwm_altitudes_m, hwmV_x
         )
-        df.loc[alt, "V_y (m/s)"] = (
-            hwmV_y[round(alt/1000)]
+        df.loc[alt, "V_y (m/s)"] = np.interp(
+            alt, hwm_altitudes_m, hwmV_y
         )
 
     return df
+
+def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
+    index = len(summary_df.index)
+    if index != 0:
+        summary_df.loc[index, "Trial No."] = int(summary_df.loc[(index-1), "Trial No."]) + 1 #ignore whatever error message this is
+    else:
+        summary_df.loc[index, "Trial No."] = 1
+
+    last = len(df)-1
+
+    x_coord = df.loc[last, "X-position (m)"]
+    y_coord = df.loc[last, "Y-position (m)"]
+    
+    summary_df.loc[index, "Touchdown X-coordinate (m)"] = x_coord
+    summary_df.loc[index, "Touchdown Y-coordinate (m)"] = y_coord
+    summary_df.loc[index, "Drift Radius (m)"] = math.sqrt((x_coord**2)+(y_coord**2))
+    summary_df.loc[index, "Air Time (s)"] = df.loc[last, "Time (s)"]
+
+    x_ground_wind = wind_global.loc[spaceport_groundalt, "V_x (m/s)"]
+    y_ground_wind = wind_global.loc[spaceport_groundalt, "V_y (m/s)"]
+
+    summary_df.loc[index, "Ground Wind Speed (m/s)"] = math.sqrt((x_ground_wind**2)+(y_ground_wind**2))
+    summary_df.loc[index, "Ground Wind Heading (°CWN)"] = 90-(math.atan(y_ground_wind/x_ground_wind))*(180/math.pi)
+    
+    summary_df.to_csv(Summary_Path)
 
 def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, toggle_wind_bool, dt):
     """Simulate descent in fixed timesteps and save the recorded states to CSV.
@@ -208,7 +252,7 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, toggle_wind_bo
     V_z = 0
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
         #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
-        Wind_vectors = build_wind_vector_uwyoming(spaceport_groundalt, 32976) #see uwyoming weather website
+        Wind_vectors = build_wind_vector(spaceport_groundalt, 32976) #see uwyoming weather website
         print("Wind vectors built. Beginning simulaton...")
     else:
         Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
@@ -234,6 +278,8 @@ def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, toggle_wind_bo
         y += get_dP(V_y, dt)
         alt += get_dP(V_z, dt)
     print(out_df)
+    global wind_global 
+    wind_global = Wind_vectors
     total_time = (datetime.now()-sim_time_initial).total_seconds()
     sim_time = (datetime.now()-sim_time_building).total_seconds()
     build_time = total_time-sim_time
@@ -269,6 +315,7 @@ def main():
     print()
     descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, True, 1)
     plot_descent(out_df)
+    summary_stats(out_df)
 
 if __name__ == "__main__":
     main()
