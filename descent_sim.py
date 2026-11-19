@@ -20,7 +20,7 @@ from rocketpy import Environment, Rocket, Flight, Parachute
 #for pyhwm2014, you must use .venv313. Use this interpreter path: /workspaces/Spaceshot-flightop/pyHWM14/.venv313/bin/python
 from pyhwm2014 import HWM14
 import datetime
-from datetime import datetime
+from datetime import datetime, timedelta
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
 
@@ -50,13 +50,46 @@ Output_Path = "descent_sim_output.csv"
 Summary_Path = "summary_stats.csv"
 
 spaceport_latlong = "32.9861293888 -106.97166278" #lat long coords of spaceport america. This is just a string do not actually use this variable. 
+spaceport_lat = 32.9861293888
+spaceport_long = -106.97166278
 
 today = datetime.now()
 
+def rand_wind_date(is_today: bool): #gets a random date
+    global today
+    if not is_today:
+        year = rdm.randint(2000, today.year)
+        if year != today.year: 
+            hwm_day = rdm.randint(1, 365)
+        else: 
+            hwm_day = rdm.randint(1, today.day-1)
+
+        start = datetime(year, 1, 1)
+        delta = timedelta(days=hwm_day-1)
+        end = start + delta
+
+        rockpy_day, rockpy_month = end.day, end.month
+    else:
+        hwm_day = datetime.now().timetuple().tm_yday
+        year = today.year
+        rockpy_day = today.day
+        rockpy_month = today.month
+
+    global rand_date_dict
+
+    rand_date_dict = {
+        "hwm_day": hwm_day,
+        "year": year,
+        "rockpy_day": rockpy_day,
+        "rockpy_month": rockpy_month
+    }
+
+rand_wind_date(False)
+
 env = Environment(
-    latitude=32.9861293888,
-    longitude=-106.97166278,
-    date=(today.year, today.month, today.day, 12) 
+    latitude=spaceport_lat,
+    longitude=spaceport_long,
+    date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], 12) #still need to fix time
 )
 
 env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reaches 32976m altitude. 
@@ -69,12 +102,12 @@ hwm = HWM14(
     altlim=[0, 150], #note that hwm works in km, not m
     altstp=1,
 
-    year=2026,
-    day=321,
-    ut=19.0,
+    year=rand_date_dict["year"],
+    day=rand_date_dict["hwm_day"],
+    ut=19.0, #needs work
 
-    glat=32.9861293888,
-    glon=-106.97166278,
+    glat=spaceport_lat,
+    glon=spaceport_long,
 
     ap=[-1, 10], #some magnetic field stuff, not sure what it does or why it matters
     option=1,
@@ -254,7 +287,7 @@ def Cd_lateral(diameter, length, nose_length, tube_length, fin_area):
     CdA = Cd_tube *A_tube + Cd_nose * A_nose + Cd_fins *A_fins
     C_d_lat = CdA / A_lat
 
-return C_d_lat, A_lat
+    return C_d_lat, A_lat
     
 
 def descent_sim(drymass: float, C_d_z: float, C_d_lat: float, A_z: float, A_lat: float, alt_initial: float, toggle_wind_bool: bool, dt: float):
@@ -351,8 +384,8 @@ def main():
     #0.292 m^2 = parachute with 24in diameter
     #C_d_lat = 1.06, A_lat = 0.0511 according to schematics
     print()
-    Cd_lat, A_lat = Cd_lateral(diameter = 1.625, length = 48.16, nose_lengt = 16, tube_length = 32.16, fin_area = 4.8)
-    descent_sim(6.12, parachute_drag = 0.97,Cd_lat, A_z0.292, A_lat, pred_apogee=123505.57, True, 1)
+    Cd_lat, A_lat = Cd_lateral(diameter = 1.625, length = 48.16, nose_length = 16, tube_length = 32.16, fin_area = 4.8)
+    descent_sim(6.12, 0.97, Cd_lat, 0.292, A_lat, 123505.57, True, 1)
     plot_descent(out_df)
     summary_stats(out_df)
 
