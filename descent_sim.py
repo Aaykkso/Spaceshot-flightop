@@ -73,8 +73,8 @@ hwm = HWM14(
     day=321,
     ut=19.0,
 
-    glat=32.0,
-    glon=-106.0,
+    glat=32.9861293888,
+    glon=-106.97166278,
 
     ap=[-1, 10], #some magnetic field stuff, not sure what it does or why it matters
     option=1,
@@ -231,7 +231,18 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
     
     summary_df.to_csv(Summary_Path)
 
-def descent_sim(drymass, C_d_z, C_d_lat, A_z, A_lat, alt_initial, toggle_wind_bool, dt):
+def descent_sim(drymass: float, C_d_z: float, C_d_lat: float, A_z: float, A_lat: float, alt_initial: float, toggle_wind_bool: bool, dt: float):
+    """
+    drymass: dry mass of object in kg
+    C_d_z: z-direction drag coefficient
+    C_d_lat: lateral drag coefficient
+    A_z: z-direction cross-sectional area
+    A_lat: lateral direction cross-sectional area
+    alt_initial: starting altitude for descent
+    toggle_wind_bool: toggle use of wind/drift calculations 
+    dt: timestep
+    """
+    
     """Simulate descent in fixed timesteps and save the recorded states to CSV.
 
     ``dt`` is the simulation timestep in seconds
@@ -312,8 +323,9 @@ def main():
     #drymass of dart = 6.12kg according to schematics, we will need to update this accordingly to any modifications
     #max altitude (according to RAS Aero) is 123.5km
     #0.292 m^2 = parachute with 24in diameter
+    #C_d_lat = 1.06, A_lat = 0.0511 according to schematics
     print()
-    descent_sim(6.12, 0.97, 0.5, 0.292, 0.1, 123505.57, True, 1)
+    descent_sim(6.12, 0.97, 1.06, 0.292, 0.0511, 123505.57, True, 1)
     plot_descent(out_df)
     summary_stats(out_df)
 
