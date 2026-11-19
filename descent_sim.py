@@ -231,6 +231,32 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
     
     summary_df.to_csv(Summary_Path)
 
+def Cd_lateral(diameter, length, nose_length, tube_length, fin_area):
+    IN = 0.0254
+    D = diameter * IN
+    L_nose = nose_length * IN
+    L_tube = tube_length * IN
+    A_fin = fin_area * IN**2
+
+    A_tube = L_tube * D
+    LD = tube_length / diameter
+    kappa = np.interp(LD, [1,2,5,10,20,40,100],[0.63,0.68,0.74,0.82,0.91,0.98,1])
+
+    Cd_tube = 1.2 * kappa
+
+    A_nose = (2/3) * L_nose * D
+    Cd_nose = 0.9
+
+    A_fins = 2 * A_fin
+    Cd_fins = 1.2
+
+    A_lat = A_tube + A_nose + A_fins
+    CdA = Cd_tube *A_tube + Cd_nose * A_nose + Cd_fins *A_fins
+    C_d_lat = CdA / A_lat
+
+return C_d_lat, A_lat
+    
+
 def descent_sim(drymass: float, C_d_z: float, C_d_lat: float, A_z: float, A_lat: float, alt_initial: float, toggle_wind_bool: bool, dt: float):
     """
     drymass: dry mass of object in kg
@@ -325,7 +351,8 @@ def main():
     #0.292 m^2 = parachute with 24in diameter
     #C_d_lat = 1.06, A_lat = 0.0511 according to schematics
     print()
-    descent_sim(6.12, 0.97, 1.06, 0.292, 0.0511, 123505.57, True, 1)
+    Cd_lat, A_lat = Cd_lateral(diameter = 1.625, length = 48.16, nose_lengt = 16, tube_length = 32.16, fin_area = 4.8)
+    descent_sim(6.12, parachute_drag = 0.97,Cd_lat, A_z0.292, A_lat, pred_apogee=123505.57, True, 1)
     plot_descent(out_df)
     summary_stats(out_df)
 
