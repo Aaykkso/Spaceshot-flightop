@@ -240,6 +240,7 @@ def build_wind_vector(minalt, maxalt):
     return df
 
 def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
+    global summary_df
     index = len(summary_df.index)
     if index != 0:
         summary_df.loc[index, "Trial No."] = int(summary_df.loc[(index-1), "Trial No."]) + 1 #ignore whatever error message this is
@@ -261,8 +262,10 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
 
     summary_df.loc[index, "Ground Wind Speed (m/s)"] = math.sqrt((x_ground_wind**2)+(y_ground_wind**2))
     summary_df.loc[index, "Ground Wind Heading (°CWN)"] = 90-(math.atan(y_ground_wind/x_ground_wind))*(180/math.pi)
-    
-    summary_df.to_csv(Summary_Path)
+
+    global rand_date_dict
+    summary_df.loc[index, "Simulated Date Seed"] = f"{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}-{rand_date_dict["year"]}"
+    #updates global summary_df so no return statement necessary
 
 def Cd_lateral(diameter, length, nose_length, tube_length, fin_area):
     IN = 0.0254
@@ -307,12 +310,14 @@ def descent_sim(drymass: float, C_d_z: float, C_d_lat: float, A_z: float, A_lat:
     ``dt`` is the simulation timestep in seconds
     """
 
+    """
     if toggle_wind_bool:
         time_est = 57.40646 + (1.815075/dt)
     else:
         time_est = (1.815075/dt)
     print(f"Starting descent simulation. This will take approximately {time_est:.0f} seconds to complete.") #needs work. A time estimate will be helpful for optimization and heavy-duty sims down the road.
     sim_time_initial = datetime.now()
+    """
     t = 0
     x = 0
     y = 0
@@ -350,14 +355,16 @@ def descent_sim(drymass: float, C_d_z: float, C_d_lat: float, A_z: float, A_lat:
     print(out_df)
     global wind_global 
     wind_global = Wind_vectors
-    total_time = (datetime.now()-sim_time_initial).total_seconds()
-    sim_time = (datetime.now()-sim_time_building).total_seconds()
-    build_time = total_time-sim_time
+    #total_time = (datetime.now()-sim_time_initial).total_seconds()
+    #sim_time = (datetime.now()-sim_time_building).total_seconds()
+    #build_time = total_time-sim_time
+    """
     if toggle_wind_bool:
         print(f"That took a total of {total_time:.0f} seconds. {build_time:.0f} seconds spent on building wind vectors, {sim_time:.0f} seconds spent on the actual sim.")
     else:
         print(f"That took a total of {total_time:.0f} seconds.")
-    out_df.to_csv(Output_Path)
+    """
+    #out_df.to_csv(Output_Path)
 
 def plot_descent(df): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time. 
     """Save a time-series plot for each recorded simulation quantity."""
@@ -378,16 +385,43 @@ def plot_descent(df): #needs work to be more comprehensive. I should probably ad
             plt.subplots_adjust(left=0.4, bottom=0.4)
             plt.savefig(output_dir / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_({datetime.now().replace(microsecond=0)}).png", bbox_inches="tight")
 
+def monte_carlo(trials: int,
+                 drymass: float,
+                C_d_z: float,
+                A_z: float,
+                alt_initial: float,
+                dt: float):
+    """
+    Same parameters as descent_sim, except for Cd_lat and A_lat since they are calculated with Cd_lateral. Plus no. of trials. 
+    """
+    Cd_lat, A_lat = Cd_lateral(diameter = 1.625, length = 48.16, nose_length = 16, tube_length = 32.16, fin_area = 4.8)
+    print()
+    print(f"Starting Monte Carlo sim of {trials} trials with timestep of {dt} seconds. This will take about {"(insert time estimate here)"} minutes.")
+    print()
+    for trial_no in range(1, trials+1):
+        descent_sim(drymass, C_d_z, Cd_lat, A_z, A_lat, alt_initial, True, dt)
+        summary_stats(out_df)
+        print(f"Trials completed: {trial_no} of {trials}", end="\r")
+    
+    summary_df.to_csv(Summary_Path)
+
+    print()
+    print("Simulation complete!")
+
+
 def main():
     #drymass of dart = 6.12kg according to schematics, we will need to update this accordingly to any modifications
     #max altitude (according to RAS Aero) is 123.5km
     #0.292 m^2 = parachute with 24in diameter
     #C_d_lat = 1.06, A_lat = 0.0511 according to schematics
     print()
+    """
     Cd_lat, A_lat = Cd_lateral(diameter = 1.625, length = 48.16, nose_length = 16, tube_length = 32.16, fin_area = 4.8)
     descent_sim(6.12, 0.97, Cd_lat, 0.292, A_lat, 123505.57, True, 1)
     plot_descent(out_df)
     summary_stats(out_df)
+    """
+    monte_carlo(3, 6.12, 0.97, 0.292, 123505.57, 1)
 
 if __name__ == "__main__":
     main()
