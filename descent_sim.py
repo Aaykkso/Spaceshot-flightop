@@ -6,6 +6,7 @@ print("Importing libraries...")
 import math
 import random as rdm
 import sys
+import shutil
 import pathlib
 from pathlib import Path
 import scipy
@@ -444,11 +445,15 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     """
     Same parameters as descent_sim, except for Cd_lat and A_lat since they are calculated with Cd_lateral. Plus no. of trials. 
     """
-    for old_folder in Path(".").glob("Trial_*"): #replaces old folders with new ones. Each time the simulation runs, there's an auto commit so this won't cause us to lose old folders. 
-        old_folder.unlink()
+    main_dir = Path(__file__).resolve().parent / "Simulations"
 
-    summary_dir = Path(__file__).resolve().parent / "Simulations"
-    for old_summary in summary_dir.glob("summary_stats_(generated_on):_*.csv"):
+    for old_folder in main_dir.glob("Trial_*"): #replaces old folders with new ones. Each time the simulation runs, there's an auto commit so this won't cause us to lose old folders. 
+        if old_folder.is_dir() and not old_folder.is_symlink():
+            shutil.rmtree(old_folder)
+        else:
+            old_folder.unlink()
+    
+    for old_summary in main_dir.glob("summary_stats_(generated_on):_*.csv"):
         old_summary.unlink()
 
     global debug
