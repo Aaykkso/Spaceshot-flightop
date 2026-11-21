@@ -4,6 +4,7 @@ For reference, I inspected the source code and the library gives outputs accurat
 In other words, we control the altitude step. 
 """
 
+print("Importing libraries...")
 import math
 import random as rdm
 import sys
@@ -17,14 +18,18 @@ import pandas as pd
 import ussa1976
 import rocketpy
 from rocketpy import Environment, Rocket, Flight, Parachute
-#for pyhwm2014, you must use .venv313. Use this interpreter path: /workspaces/Spaceshot-flightop/pyHWM14/.venv313/bin/python
 from pyhwm2014 import HWM14
 import datetime
 from datetime import datetime, timedelta
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
+import properties
+from properties import dart, flight, spaceport
+import subprocess
+print("Libraries imported successfully")
 
-"""SUPER DUPER IMPORTANT!!!
+"""
+SUPER DUPER IMPORTANT!!!
 Use this interpreter path or nothing works:
 
 /workspaces/Spaceshot-flightop/pyHWM14/.venv313/bin/python
@@ -38,31 +43,84 @@ If you try to use a different interpreter, python won't be able to find the libr
 """
 
 max_alt_lookup = 150000
-apogee = 123505.57 #RAS Aero apogee in m
-spaceport_groundalt = 1402 #ground altitude of spaceport america, in m
-_z_lookup = np.arange(0, (max_alt_lookup+1), 1)
-# Precompute density values so each simulation step can use interpolation.
+_z_lookup = np.arange(0, (max_alt_lookup+1), 1) #Precompute density values so each simulation step can use interpolation.
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
-Thrust_Curve_Path = "SuperLokiHeadBATES_thrust.csv" #not used currently
-Output_Path = "descent_sim_output.csv"
-Summary_Path = "summary_stats.csv"
-
-spaceport_latlong = "32.9861293888 -106.97166278" #lat long coords of spaceport america. This is just a string do not actually use this variable. 
-spaceport_lat = 32.9861293888
-spaceport_long = -106.97166278
+Output_Path = f"descent_sim_output_{datetime.now().replace(microsecond=0)}.csv"
+Summary_Path = f"summary_stats_{datetime.now().replace(microsecond=0)}.csv"
 
 today = datetime.now()
 
-def rand_wind_date(is_today: bool): #gets a random date
+# Columns recorded for each simulation timestep.
+output_format = {
+    "Time (s)": [],
+    "X-position (m)": [],
+    "Y-position (m)": [],
+    "Altitude (m)": [], #aka the z-position
+    "X-component Wind Velocity (m/s)": [],
+    "Y-component Wind Velocity (m/s)": [],
+    "X-component Velocity of Dart (m/s)": [],
+    "Y-component Velocity of Dart (m/s)": [],
+    "Z-component Velocity (m/s)": [],
+    "Air Density (kg/m^3)": [],
+    "Gravitational Force (N)": [],
+    "Gravitational Acceleration(m/s^2)": [],
+    "X-component Wind Force (N)": [],
+    "Y-component Wind Force (N)": [],
+    "Z-component Wind Force (N)": [],
+    "Net Force Magnitude (N)": [],
+}
+
+out_df = pd.DataFrame(output_format)
+
+summary_format = { #summary stats for a simulation
+    "Trial No.": [],
+    "Simulated Date Seed": pd.Series(dtype="string"), #on older python versions (like this one) you have to make this column a str explicitly. 
+    "Touchdown X-coordinate (m)": [],
+    "Touchdown Y-coordinate (m)": [],
+    "Drift Radius (m)": [],
+    "Air Time (s)": [],
+    "Ground Wind Speed (m/s)": [],
+    "Ground Wind Heading (°CWN)": [],
+}
+
+summary_df = pd.DataFrame(summary_format)
+
+wind_vector_format = { #dataframe for wind vector
+    "Altitude (m)": [],
+    "V_x (m/s)": [],
+    "V_y (m/s)": []
+}
+
+wind_global = pd.DataFrame({}) #used for summary stats
+debug = False
+
+def auto_commit(message="Automatic commit"): #auto commit function so we don't lose large simulations
+
+    # Stage all changes
+    subprocess.run(["git", "add", "."], check=True)
+
+    # Commit changes
+    subprocess.run(
+        ["git", "commit", "-m", message],
+        check=True
+    )
+
+    # Push to GitHub
+    subprocess.run(["git", "push"], check=True)
+
+    if debug:
+        print("auto_commit completed")
+
+def rand_wind_date(is_today=False, year_lower=2000, year_upper=today.year, day_lower=1, day_upper=365): #gets a random date unless user specifies ranges with day_lower and day_upper
     global today
     if not is_today:
-        year = rdm.randint(2000, today.year)
+        year = rdm.randint(year_lower, year_upper)
         if year != today.year: 
-            hwm_day = rdm.randint(1, 365)
+            hwm_day = rdm.randint(day_lower, day_upper)
         else: 
-            hwm_day = rdm.randint(1, today.day-1)
+            hwm_day = rdm.randint(day_lower, min((today.day-1), day_upper))
 
         start = datetime(year, 1, 1)
         delta = timedelta(days=hwm_day-1)
@@ -84,38 +142,50 @@ def rand_wind_date(is_today: bool): #gets a random date
         "rockpy_month": rockpy_month
     }
 
-rand_wind_date(False)
+    if debug:
+        print("rand_wind_date completed")
 
-env = Environment(
-    latitude=spaceport_lat,
-    longitude=spaceport_long,
-    date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], 12) #still need to fix time
-)
+def set_wind_env():
+    global env
+    global hwm
+    rand_wind_date()
 
-env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reaches 32976m altitude. 
-    type="wyoming_sounding",
-    file="https://weather.uwyo.edu/wsgi/sounding?datetime=2026-11-16%2012:00:00&id=72365&src=BUFR&type=TEXT:LIST"
-    #should use sondehub instead maybe
-)
+    env = Environment(
+        latitude=spaceport.lat,
+        longitude=spaceport.long,
+        elevation=spaceport.elev,
+        date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], 12) #still need to fix time
+    )
 
-hwm = HWM14(
-    altlim=[0, 150], #note that hwm works in km, not m
-    altstp=1,
+    env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
+        type="wyoming_sounding",
+        file="https://weather.uwyo.edu/wsgi/sounding?datetime=2026-11-16%2012:00:00&id=72365&src=BUFR&type=TEXT:LIST" #this link is only for a specific date, needs fixing
+        #should use sondehub instead maybe
+    )
 
-    year=rand_date_dict["year"],
-    day=rand_date_dict["hwm_day"],
-    ut=19.0, #needs work
+    hwm = HWM14(
+        altlim=[0, 150], #note that hwm works in km, not m
+        altstp=0.01,
 
-    glat=spaceport_lat,
-    glon=spaceport_long,
+        year=rand_date_dict["year"],
+        day=rand_date_dict["hwm_day"],
+        ut=19.0, #needs work
 
-    ap=[-1, 10], #some magnetic field stuff, not sure what it does or why it matters
-    option=1,
-    verbose=False
-)
+        glat=spaceport.lat,
+        glon=spaceport.long,
 
-hwmV_x = hwm.Uwind
-hwmV_y = hwm.Vwind
+        ap=[-1, 10], #some magnetic field stuff, not sure what it does or why it matters
+        option=1,
+        verbose=False
+    )
+    global hwmV_x
+    global hwmV_y
+
+    hwmV_x = hwm.Uwind
+    hwmV_y = hwm.Vwind
+
+    if debug:
+        print("set_wind_env completed")
 
 def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
@@ -161,50 +231,9 @@ def get_dP(V, dt): #gets change in position
     dP = V*dt
     return dP
 
-# Columns recorded for each simulation timestep.
-output_format = {
-    "Time (s)": [],
-    "X-position (m)": [],
-    "Y-position (m)": [],
-    "Altitude (m)": [], #aka the z-position
-    "X-component Wind Velocity (m/s)": [],
-    "Y-component Wind Velocity (m/s)": [],
-    "X-component Velocity of Dart (m/s)": [],
-    "Y-component Velocity of Dart (m/s)": [],
-    "Z-component Velocity (m/s)": [],
-    "Air Density (kg/m^3)": [],
-    "Gravitational Force (N)": [],
-    "Gravitational Acceleration(m/s^2)": [],
-    "X-component Wind Force (N)": [],
-    "Y-component Wind Force (N)": [],
-    "Z-component Wind Force (N)": [],
-    "Net Force Magnitude (N)": [],
-}
 
-out_df = pd.DataFrame(output_format)
-
-summary_format = { #summary stats for a simulation
-    "Trial No.": [],
-    "Simulated Date Seed": [],
-    "Touchdown X-coordinate (m)": [],
-    "Touchdown Y-coordinate (m)": [],
-    "Drift Radius (m)": [],
-    "Air Time (s)": [],
-    "Ground Wind Speed (m/s)": [],
-    "Ground Wind Heading (°CWN)": [],
-}
-
-summary_df = pd.DataFrame(summary_format)
-
-wind_vector_format = { #dataframe for wind vector
-    "Altitude (m)": [],
-    "V_x (m/s)": [],
-    "V_y (m/s)": []
-}
-
-wind_global = pd.DataFrame({}) #used for summary stats
-
-"""A note about build_wind_vector_uwyoming:
+"""
+A note about build_wind_vector_uwyoming:
 
 This wind vector generator is now a hybrid of u wyoming radiosonde and nasa's HWM2014. The transition between the two occurs at maxalt.
 Like many other things in this script, we need to make the wind vectors interpolated. 
@@ -214,6 +243,7 @@ Optimization is also in the gutter so that will need fixed before attempting mon
 
 def build_wind_vector(minalt, maxalt):
     """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
+    set_wind_env()
     df = pd.DataFrame({"Altitude (m)": _z_lookup})
     df["V_x (m/s)"] = np.nan
     df["V_y (m/s)"] = np.nan
@@ -237,6 +267,9 @@ def build_wind_vector(minalt, maxalt):
             alt, hwm_altitudes_m, hwmV_y
         )
 
+    if debug:
+        print("build_wind_vector completed")
+
     return df
 
 def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
@@ -257,8 +290,8 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
     summary_df.loc[index, "Drift Radius (m)"] = math.sqrt((x_coord**2)+(y_coord**2))
     summary_df.loc[index, "Air Time (s)"] = df.loc[last, "Time (s)"]
 
-    x_ground_wind = wind_global.loc[spaceport_groundalt, "V_x (m/s)"]
-    y_ground_wind = wind_global.loc[spaceport_groundalt, "V_y (m/s)"]
+    x_ground_wind = wind_global.loc[spaceport.elev, "V_x (m/s)"]
+    y_ground_wind = wind_global.loc[spaceport.elev, "V_y (m/s)"]
 
     summary_df.loc[index, "Ground Wind Speed (m/s)"] = math.sqrt((x_ground_wind**2)+(y_ground_wind**2))
     summary_df.loc[index, "Ground Wind Heading (°CWN)"] = 90-(math.atan(y_ground_wind/x_ground_wind))*(180/math.pi)
@@ -267,8 +300,11 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
     summary_df.loc[index, "Simulated Date Seed"] = f"{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}-{rand_date_dict["year"]}"
     #updates global summary_df so no return statement necessary
 
+    if debug:
+        print("summary_stats completed")
+
 def Cd_lateral(diameter, length, nose_length, tube_length, fin_area):
-    IN = 0.0254
+    IN = dart.IN
     D = diameter * IN
     L_nose = nose_length * IN
     L_tube = tube_length * IN
@@ -276,15 +312,15 @@ def Cd_lateral(diameter, length, nose_length, tube_length, fin_area):
 
     A_tube = L_tube * D
     LD = tube_length / diameter
-    kappa = np.interp(LD, [1,2,5,10,20,40,100],[0.63,0.68,0.74,0.82,0.91,0.98,1])
+    kappa = np.interp(LD, [1,2,5,10,20,40,100],[0.63,0.68,0.74,0.82,0.91,0.98,1]) #what is this?
 
     Cd_tube = 1.2 * kappa
 
     A_nose = (2/3) * L_nose * D
-    Cd_nose = 0.9
+    Cd_nose = dart.Cd_nose
 
     A_fins = 2 * A_fin
-    Cd_fins = 1.2
+    Cd_fins = dart.Cd_fins
 
     A_lat = A_tube + A_nose + A_fins
     CdA = Cd_tube *A_tube + Cd_nose * A_nose + Cd_fins *A_fins
@@ -292,32 +328,17 @@ def Cd_lateral(diameter, length, nose_length, tube_length, fin_area):
 
     return C_d_lat, A_lat
     
-
-def descent_sim(drymass: float, C_d_z: float, C_d_lat: float, A_z: float, A_lat: float, alt_initial: float, toggle_wind_bool: bool, dt: float):
-    """
-    drymass: dry mass of object in kg
-    C_d_z: z-direction drag coefficient
-    C_d_lat: lateral drag coefficient
-    A_z: z-direction cross-sectional area
-    A_lat: lateral direction cross-sectional area
-    alt_initial: starting altitude for descent
-    toggle_wind_bool: toggle use of wind/drift calculations 
-    dt: timestep
-    """
-    
+def descent_sim(dt: float, toggle_wind_bool=True):
     """Simulate descent in fixed timesteps and save the recorded states to CSV.
 
     ``dt`` is the simulation timestep in seconds
     """
+    drymass = dart.drymass
+    C_d_z = dart.parachute_Cd
+    C_d_lat, A_lat = Cd_lateral(dart.diameter, dart.length, dart.nose_length, dart.tube_length, dart.fin_area)
+    A_z = dart.parachute_area
+    alt_initial = flight.apogee
 
-    """
-    if toggle_wind_bool:
-        time_est = 57.40646 + (1.815075/dt)
-    else:
-        time_est = (1.815075/dt)
-    print(f"Starting descent simulation. This will take approximately {time_est:.0f} seconds to complete.") #needs work. A time estimate will be helpful for optimization and heavy-duty sims down the road.
-    sim_time_initial = datetime.now()
-    """
     t = 0
     x = 0
     y = 0
@@ -325,15 +346,16 @@ def descent_sim(drymass: float, C_d_z: float, C_d_lat: float, A_z: float, A_lat:
     V_x = 0
     V_y = 0
     V_z = 0
+
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
         #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
-        Wind_vectors = build_wind_vector(spaceport_groundalt, 32976) #see uwyoming weather website
+        Wind_vectors = build_wind_vector(spaceport.elev, 32976) #see uwyoming weather website
         print("Wind vectors built. Beginning simulaton...")
     else:
         Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
         Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})
     sim_time_building = datetime.now()
-    while alt > spaceport_groundalt:
+    while alt > spaceport.elev:
         # Record the current state before advancing to the next timestep.
         #empty strings are a work in progress.
         rho = get_Density(alt)
@@ -355,15 +377,10 @@ def descent_sim(drymass: float, C_d_z: float, C_d_lat: float, A_z: float, A_lat:
     print(out_df)
     global wind_global 
     wind_global = Wind_vectors
-    #total_time = (datetime.now()-sim_time_initial).total_seconds()
-    #sim_time = (datetime.now()-sim_time_building).total_seconds()
-    #build_time = total_time-sim_time
-    """
-    if toggle_wind_bool:
-        print(f"That took a total of {total_time:.0f} seconds. {build_time:.0f} seconds spent on building wind vectors, {sim_time:.0f} seconds spent on the actual sim.")
-    else:
-        print(f"That took a total of {total_time:.0f} seconds.")
-    """
+
+    if debug:
+        print("descent_sim completed")
+
     #out_df.to_csv(Output_Path)
 
 def plot_descent(df): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time. 
@@ -385,21 +402,25 @@ def plot_descent(df): #needs work to be more comprehensive. I should probably ad
             plt.subplots_adjust(left=0.4, bottom=0.4)
             plt.savefig(output_dir / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_({datetime.now().replace(microsecond=0)}).png", bbox_inches="tight")
 
-def monte_carlo(trials: int,
-                 drymass: float,
-                C_d_z: float,
-                A_z: float,
-                alt_initial: float,
-                dt: float):
+    if debug:
+        print("plot_descent completed")
+
+def monte_carlo(trials: int, dt: float, status_check=False):
     """
     Same parameters as descent_sim, except for Cd_lat and A_lat since they are calculated with Cd_lateral. Plus no. of trials. 
     """
-    Cd_lat, A_lat = Cd_lateral(diameter = 1.625, length = 48.16, nose_length = 16, tube_length = 32.16, fin_area = 4.8)
+    global debug
+    debug = status_check #if this is turned on, every function prints status updates of what it does. 
+    drymass = dart.drymass
+    C_d_z = dart.parachute_Cd
+    A_z = dart.parachute_area
+    alt_initial = flight.apogee
+    C_d_lat, A_lat = Cd_lateral(dart.diameter, dart.length, dart.nose_length, dart.tube_length, dart.fin_area)
     print()
     print(f"Starting Monte Carlo sim of {trials} trials with timestep of {dt} seconds. This will take about {"(insert time estimate here)"} minutes.")
     print()
     for trial_no in range(1, trials+1):
-        descent_sim(drymass, C_d_z, Cd_lat, A_z, A_lat, alt_initial, True, dt)
+        descent_sim(dt)
         summary_stats(out_df)
         print(f"Trials completed: {trial_no} of {trials}", end="\r")
     
@@ -407,6 +428,9 @@ def monte_carlo(trials: int,
 
     print()
     print("Simulation complete!")
+
+    if debug:
+        print("monte_carlo completed")
 
 
 def main():
@@ -421,7 +445,11 @@ def main():
     plot_descent(out_df)
     summary_stats(out_df)
     """
-    monte_carlo(3, 6.12, 0.97, 0.292, 123505.57, 1)
+    monte_carlo(5, 1)
+    auto_commit() #auto commit so we don't lose big sims
+
+    if debug:
+        print("main completed")
 
 if __name__ == "__main__":
     main()
