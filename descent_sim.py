@@ -413,8 +413,6 @@ def descent_sim(dt: float, toggle_wind_bool=True):
 def plot_descent(df): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time. 
     """Save a time-series plot for each recorded simulation quantity."""
     x = df["Time (s)"]
-    for plot_path in output_dir_main.glob("*_vs_Time_*.png"):
-        plot_path.unlink()
     for key in output_format.keys():
         if str(key) != "Time (s)":
             plt.figure(figsize=(10, 8))
@@ -426,7 +424,7 @@ def plot_descent(df): #needs work to be more comprehensive. I should probably ad
             plt.tight_layout()
             plt.subplots_adjust(left=0.4, bottom=0.4)
             #I want to eventually make savefig save under simulations > Trial_no instead of under Kinematic Descent Plots
-            plt.savefig(output_dir_main / output_dir_sub / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time:_{date_seed_str}.png", bbox_inches="tight")
+            plt.savefig(output_dir_main / output_dir_sub / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_{trial_no}:_{date_seed_str}.png", bbox_inches="tight")
 
     if debug:
         print("plot_descent completed")
@@ -435,6 +433,9 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     """
     Same parameters as descent_sim, except for Cd_lat and A_lat since they are calculated with Cd_lateral. Plus no. of trials. 
     """
+    for old_folder in Path(".").glob("Trial_*"): #replaces old folders with new ones. Each time the simulation runs, there's an auto commit so this won't cause us to lose old folders. 
+        old_folder.unlink()
+
     global debug
     debug = status_check #if this is turned on, every function prints status updates of what it does. 
     drymass = dart.drymass
@@ -448,19 +449,18 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     global output_dir_main
     global output_dir_sub
     global date_seed_str
+    global trial_no
     output_dir_main = Path(__file__).resolve().parent / "Simulations"
     output_dir_main.mkdir(parents=True, exist_ok=True)
     for trial_no in range(1, trials+1):
         descent_sim(dt)
-        summary_stats(out_df)
         date_seed_str = f"{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}-{rand_date_dict["year"]}"
         output_dir_sub = output_dir_main / f"Trial_{trial_no}:_{date_seed_str}"
         output_dir_sub.mkdir(parents=True, exist_ok=True)
+        plot_descent(out_df)
+        summary_stats(out_df)
         out_df.to_csv(output_dir_sub / f"output_{trial_no}:_{date_seed_str}.csv", index=False)
         print(f"Trials completed: {trial_no} of {trials}", end="\r")
-    
-    for old_csv in Path(".").glob("summary_stats_*.csv"): #replaces old summary csv with new one. Each time the simulation runs, there's an auto commit so this won't cause us to lose old csvs. 
-        old_csv.unlink()
 
     summary_df.to_csv(Summary_Path, index=False)
 
