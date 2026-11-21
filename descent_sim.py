@@ -74,8 +74,6 @@ output_format = {
     "Net Force Magnitude (N)": [],
 }
 
-out_df = pd.DataFrame(output_format)
-
 summary_format = { #summary stats for a simulation
     "Trial No.": [],
     "Simulated Date Seed": pd.Series(dtype="string"), #on older python versions (like this one) you have to make this column a str explicitly. 
@@ -351,6 +349,9 @@ def descent_sim(dt: float, toggle_wind_bool=True):
 
     ``dt`` is the simulation timestep in seconds
     """
+    global out_df
+    out_df = pd.DataFrame(output_format) #reset out_df each time
+
     drymass = dart.drymass
     C_d_z = dart.parachute_Cd
     C_d_lat, A_lat = Cd_lateral(dart.diameter, dart.length, dart.nose_length, dart.tube_length, dart.fin_area)
@@ -426,6 +427,7 @@ def plot_descent(df): #needs work to be more comprehensive. I should probably ad
             plt.plot(x, df[key], label=key)
             plt.tight_layout()
             plt.subplots_adjust(left=0.4, bottom=0.4)
+            #I want to eventually make savefig save under simulations > Trial_no instead of under Kinematic Descent Plots
             plt.savefig(output_dir / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_({datetime.now().replace(microsecond=0)}).png", bbox_inches="tight")
 
     if debug:
@@ -450,9 +452,9 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     for trial_no in range(1, trials+1):
         descent_sim(dt)
         summary_stats(out_df)
-        output_dir_sub = output_dir_main / Path(__file__).resolve().parent / f"Trial_{trial_no}"
+        output_dir_sub = output_dir_main / f"Trial_{trial_no}"
         output_dir_sub.mkdir(parents=True, exist_ok=True)
-        out_df.to_csv(output_dir_main / output_dir_sub / f"output_{trial_no}.csv")
+        out_df.to_csv(output_dir_sub / f"output_{trial_no}.csv", index=False)
         print(f"Trials completed: {trial_no} of {trials}", end="\r")
     
     for old_csv in Path(".").glob("summary_stats_*.csv"): #replaces old summary csv with new one. Each time the simulation runs, there's an auto commit so this won't cause us to lose old csvs. 
