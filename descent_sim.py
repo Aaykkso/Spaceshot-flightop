@@ -285,7 +285,12 @@ def build_wind_vector(minalt, maxalt):
     return df
 
 def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weighted according to air density)
-    wmean = (np.sum(((wind_global["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)+((wind_global["V_y (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)*(_ussa_lookup_df['rho'][round(spaceport.elev):round(flight.apogee)]/_rho_interp(spaceport.elev))))/(len(wind_global["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)]))
+    x_square = ((wind_global["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)
+    y_square = ((wind_global["V_y (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)
+    weight = (_ussa_lookup_df['rho'][round(spaceport.elev):round(flight.apogee)]/_rho_interp(spaceport.elev))
+    n = (len(wind_global["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)]))
+
+    wmean = (np.sum(((x_square+y_square)**0.5)*weight))/n
     return wmean
     #I apologize for how long this line is
 
@@ -524,7 +529,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(3, 0.1)
+    monte_carlo(2, 0.05)
     auto_commit() #auto commit so we don't lose big sims
 
     if debug:
