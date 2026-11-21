@@ -436,7 +436,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     for old_folder in Path(".").glob("Trial_*"): #replaces old folders with new ones. Each time the simulation runs, there's an auto commit so this won't cause us to lose old folders. 
         old_folder.unlink()
 
-    for old_summary in Path(".").glob("Summary_Stats_*"): 
+    for old_summary in Path(".").glob("summary_stats_*.csv"):
         old_summary.unlink()
 
     global debug
@@ -486,7 +486,7 @@ def main():
     plot_descent(out_df)
     summary_stats(out_df)
     """
-    monte_carlo(2, 1)
+    monte_carlo(3, 1)
     auto_commit() #auto commit so we don't lose big sims
 
     if debug:
