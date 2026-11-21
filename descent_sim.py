@@ -1,7 +1,5 @@
 """
-This is a clean script that only uses the USSA1976 library. 
-For reference, I inspected the source code and the library gives outputs accurate to any desired precision of an altitude input. 
-In other words, we control the altitude step. 
+Monte Carlo drift simulation. Includes lots of physics and data analysis. 
 """
 
 print("Importing libraries...")
@@ -80,6 +78,7 @@ summary_format = { #summary stats for a simulation
     "Air Time (s)": [],
     "Ground Wind Speed (m/s)": [],
     "Ground Wind Heading (°CWN)": [],
+    "Weighted Mean Wind Magnitude (m/s)": []
 }
 
 summary_df = pd.DataFrame(summary_format)
@@ -285,6 +284,10 @@ def build_wind_vector(minalt, maxalt):
 
     return df
 
+def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weighted according to air density)
+    wmean = np.sum(((wind_global["V_x (m/s)"])**2)+((wind_global["V_y (m/s)"])**2)*(_ussa_lookup_df['rho']/_rho_interp(spaceport.elev)))
+    return wmean
+
 def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
     global summary_df
     global Summary_Path
@@ -310,6 +313,8 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
 
     summary_df.loc[index, "Ground Wind Speed (m/s)"] = math.sqrt((x_ground_wind**2)+(y_ground_wind**2))
     summary_df.loc[index, "Ground Wind Heading (°CWN)"] = math.degrees(math.atan2(x_ground_wind, y_ground_wind)) % 360
+
+    summary_df.loc[index, "Weighted Mean Wind Magnitude (m/s)"] = get_wmean_wind()
 
     global rand_date_dict
     summary_df.loc[index, "Simulated Date Seed"] = f"{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}-{rand_date_dict["year"]}"
@@ -506,7 +511,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"Longtitude - {spaceport.long}°W\n"+
             "\n"*3+
             "A summary of all simulations can be found in \"summary_stats_(generated_on):_(date).csv\"\n"+
-            "Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the \"Trial_(#)\" folder"
+            "Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the \"Trial_(#)\" folder."
         )
 
     print()
@@ -517,18 +522,8 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 
 def main():
-    #drymass of dart = 6.12kg according to schematics, we will need to update this accordingly to any modifications
-    #max altitude (according to RAS Aero) is 123.5km
-    #0.292 m^2 = parachute with 24in diameter
-    #C_d_lat = 1.06, A_lat = 0.0511 according to schematics
     print()
-    """
-    Cd_lat, A_lat = Cd_lateral(diameter = 1.625, length = 48.16, nose_length = 16, tube_length = 32.16, fin_area = 4.8)
-    descent_sim(6.12, 0.97, Cd_lat, 0.292, A_lat, 123505.57, True, 1)
-    plot_descent(out_df)
-    summary_stats(out_df)
-    """
-    monte_carlo(3, 1)
+    monte_carlo(3, 0.1)
     auto_commit() #auto commit so we don't lose big sims
 
     if debug:

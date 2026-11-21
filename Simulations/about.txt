@@ -1,7 +1,7 @@
 ---Simulation Info---
 
-Generated on 2026-11-21 20:08:48
-Ran 3 trials with a timestep of 1 second(s)
+Generated on 2026-11-21 20:33:31
+Ran 3 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
 HWM2014 measurement step - 0.01km
@@ -37,4 +37,4 @@ Longtitude - -106.97166278°W
 
 
 A summary of all simulations can be found in "summary_stats_(generated_on):_(date).csv"
-Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the "Trial_(#)" folder
+Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the "Trial_(#)" folder.
