@@ -436,6 +436,9 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     for old_folder in Path(".").glob("Trial_*"): #replaces old folders with new ones. Each time the simulation runs, there's an auto commit so this won't cause us to lose old folders. 
         old_folder.unlink()
 
+    for old_summary in Path(".").glob("Summary_Stats_*"): 
+        old_summary.unlink()
+
     global debug
     debug = status_check #if this is turned on, every function prints status updates of what it does. 
     drymass = dart.drymass
