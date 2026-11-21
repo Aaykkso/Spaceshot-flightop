@@ -50,7 +50,7 @@ _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
 Output_Path = f"descent_sim_output_{datetime.now().replace(microsecond=0)}.csv"
-Summary_Path = f"summary_stats_{datetime.now().replace(microsecond=0)}.csv"
+Summary_Path = f"summary_stats_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
 
 today = datetime.now()
 
@@ -445,9 +445,14 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     print()
     print(f"Starting Monte Carlo sim of {trials} trials with timestep of {dt} seconds. This will take about {"(insert time estimate here)"} minutes.")
     print()
+    output_dir_main = Path(__file__).resolve().parent / "Simulations"
+    output_dir_main.mkdir(parents=True, exist_ok=True)
     for trial_no in range(1, trials+1):
         descent_sim(dt)
         summary_stats(out_df)
+        output_dir_sub = output_dir_main / Path(__file__).resolve().parent / f"Trial_{trial_no}"
+        output_dir_sub.mkdir(parents=True, exist_ok=True)
+        out_df.to_csv(output_dir_main / output_dir_sub / f"output_{trial_no}.csv")
         print(f"Trials completed: {trial_no} of {trials}", end="\r")
     
     for old_csv in Path(".").glob("summary_stats_*.csv"): #replaces old summary csv with new one. Each time the simulation runs, there's an auto commit so this won't cause us to lose old csvs. 
@@ -474,7 +479,7 @@ def main():
     plot_descent(out_df)
     summary_stats(out_df)
     """
-    monte_carlo(5, 1)
+    monte_carlo(2, 1)
     auto_commit() #auto commit so we don't lose big sims
 
     if debug:
