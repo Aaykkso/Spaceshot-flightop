@@ -536,6 +536,7 @@ def main():
     print()
     monte_carlo(2, 0.05)
     auto_commit() #auto commit so we don't lose big sims
+    #change this comment to force manual commit
 
     if debug:
         print("main completed")
