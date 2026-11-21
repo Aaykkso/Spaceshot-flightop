@@ -25,6 +25,8 @@ from scipy.integrate import quad
 from scipy.interpolate import interp1d
 import properties
 from properties import dart, flight, spaceport
+import simsettings
+from simsettings import steps, lookup
 import subprocess
 print("Libraries imported successfully")
 
@@ -42,8 +44,8 @@ To work around this, we have to set up a virtual environment (venv) that emulate
 If you try to use a different interpreter, python won't be able to find the libraries. 
 """
 
-max_alt_lookup = 150000
-_z_lookup = np.arange(0, (max_alt_lookup+1), 1) #Precompute density values so each simulation step can use interpolation.
+max_alt_lookup = lookup.altmax
+_z_lookup = np.arange(0, (max_alt_lookup+steps.ussa), steps.ussa) #Precompute density values so each simulation step can use interpolation.
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
@@ -167,8 +169,8 @@ def set_wind_env():
     )
 
     hwm = HWM14(
-        altlim=[0, 150], #note that hwm works in km, not m
-        altstp=0.1,
+        altlim=[0, lookup.altmax/1000], #note that hwm works in km, not m
+        altstp=steps.hwm,
 
         year=rand_date_dict["year"],
         day=rand_date_dict["hwm_day"],
@@ -184,8 +186,8 @@ def set_wind_env():
 
     hwm_altitudes_km = np.arange(
     0,
-    150 + 0.01,
-    0.1
+    150 + steps.hwm,
+    steps.hwm
     )
 
     hwm_altitudes_m = hwm_altitudes_km * 1000
@@ -448,7 +450,10 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         summary_stats(out_df)
         print(f"Trials completed: {trial_no} of {trials}", end="\r")
     
-    summary_df.to_csv(Summary_Path)
+    for old_csv in Path(".").glob("summary_stats_*.csv"): #replaces old summary csv with new one. Each time the simulation runs, there's an auto commit so this won't cause us to lose old csvs. 
+        old_csv.unlink()
+
+    summary_df.to_csv(Summary_Path, index=False)
 
     print()
     print("Simulation complete!")
