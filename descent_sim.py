@@ -120,7 +120,7 @@ def rand_wind_date(is_today=False, year_lower=2000, year_upper=today.year, day_l
         if year != today.year: 
             hwm_day = rdm.randint(day_lower, day_upper)
         else: 
-            hwm_day = rdm.randint(day_lower, min((today.day-1), day_upper))
+            hwm_day = rdm.randint(day_lower, min((today.timetuple().tm_yday), day_upper))
 
         start = datetime(year, 1, 1)
         delta = timedelta(days=hwm_day-1)
@@ -148,7 +148,7 @@ def rand_wind_date(is_today=False, year_lower=2000, year_upper=today.year, day_l
 def set_wind_env():
     global env
     global hwm
-    rand_wind_date()
+    rand_wind_date(is_today=True) #is_Today only for a quick fix. 
 
     env = Environment(
         latitude=spaceport.lat,
@@ -158,14 +158,17 @@ def set_wind_env():
     )
 
     env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
-        type="wyoming_sounding",
-        file="https://weather.uwyo.edu/wsgi/sounding?datetime=2026-11-16%2012:00:00&id=72365&src=BUFR&type=TEXT:LIST" #this link is only for a specific date, needs fixing
+        #type="wyoming_sounding",
+        #file="https://weather.uwyo.edu/wsgi/sounding?datetime=2026-11-16%2012:00:00&id=72365&src=BUFR&type=TEXT:LIST" #this link is only for a specific date, needs fixing
+        #had to temporarily disable this since u wyoming sounding went down (idk why)
+        type="forecast",
+        file="GFS"
         #should use sondehub instead maybe
     )
 
     hwm = HWM14(
         altlim=[0, 150], #note that hwm works in km, not m
-        altstp=0.01,
+        altstp=0.1,
 
         year=rand_date_dict["year"],
         day=rand_date_dict["hwm_day"],
@@ -178,11 +181,31 @@ def set_wind_env():
         option=1,
         verbose=False
     )
+
+    hwm_altitudes_km = np.arange(
+    0,
+    150 + 0.01,
+    0.1
+    )
+
+    hwm_altitudes_m = hwm_altitudes_km * 1000
+
     global hwmV_x
     global hwmV_y
+    
+    hwmV_x = interp1d(
+        hwm_altitudes_m,
+        hwm.Uwind,
+        kind="linear",
+        bounds_error=True
+    )
 
-    hwmV_x = hwm.Uwind
-    hwmV_y = hwm.Vwind
+    hwmV_y = interp1d(
+        hwm_altitudes_m,
+        hwm.Vwind,
+        kind="linear",
+        bounds_error=True
+    )
 
     if debug:
         print("set_wind_env completed")
@@ -190,6 +213,7 @@ def set_wind_env():
 def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
     ussa_df = ussa1976.compute(z).to_dataframe()
+    return ussa_df
 
 def get_Density(alt):
     """Returns air density at a given altitude using the pre-computed interpolator."""
@@ -206,7 +230,7 @@ def get_g_force(drymass, alt):
     F_g = -get_Gravity(alt)*drymass
     return F_g
 
-def get_force_comp(C_d, A, vector, rho): #gets component force of air resistance
+def get_force_comp(C_d, A, vector, rho): #gets component force of air resistance. The vector must be RELATIVE velocity. 
     """Return the drag-force magnitude for one velocity component."""
     F = 0.5*rho*C_d*A*(vector*(abs(vector)))
     return F
@@ -249,23 +273,15 @@ def build_wind_vector(minalt, maxalt):
     df["V_y (m/s)"] = np.nan
 
     for alt in range(minalt, (maxalt + 1)):
-        df.loc[alt, "V_x (m/s)"] = (
-            env.wind_velocity_x(alt)
-        )
-        df.loc[alt, "V_y (m/s)"] = (
-            env.wind_velocity_y(alt)
-        )
+        df.loc[alt, "V_x (m/s)"] = (env.wind_velocity_x(alt))
+        df.loc[alt, "V_y (m/s)"] = (env.wind_velocity_y(alt))
     
     hwm_altitudes_km = np.arange(np.asarray(hwmV_x).size)
     hwm_altitudes_m = hwm_altitudes_km * 1000
 
     for alt in range((maxalt + 1), (max_alt_lookup + 1)):
-        df.loc[alt, "V_x (m/s)"] = np.interp(
-            alt, hwm_altitudes_m, hwmV_x
-        )
-        df.loc[alt, "V_y (m/s)"] = np.interp(
-            alt, hwm_altitudes_m, hwmV_y
-        )
+        df.loc[alt, "V_x (m/s)"] = hwmV_x(alt)
+        df.loc[alt, "V_y (m/s)"] = hwmV_y(alt)
 
     if debug:
         print("build_wind_vector completed")
@@ -294,7 +310,7 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
     y_ground_wind = wind_global.loc[spaceport.elev, "V_y (m/s)"]
 
     summary_df.loc[index, "Ground Wind Speed (m/s)"] = math.sqrt((x_ground_wind**2)+(y_ground_wind**2))
-    summary_df.loc[index, "Ground Wind Heading (°CWN)"] = 90-(math.atan(y_ground_wind/x_ground_wind))*(180/math.pi)
+    summary_df.loc[index, "Ground Wind Heading (°CWN)"] = math.degrees(math.atan2(x_ground_wind, y_ground_wind)) % 360
 
     global rand_date_dict
     summary_df.loc[index, "Simulated Date Seed"] = f"{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}-{rand_date_dict["year"]}"
@@ -360,8 +376,16 @@ def descent_sim(dt: float, toggle_wind_bool=True):
         #empty strings are a work in progress.
         rho = get_Density(alt)
         # Wind values are looked up at the nearest whole-meter altitude.
-        Wind_x = Wind_vectors.loc[(round(alt, 0)), "V_x (m/s)"]
-        Wind_y = Wind_vectors.loc[(round(alt, 0)), "V_y (m/s)"]
+        Wind_x = np.interp(
+            alt,
+            Wind_vectors["Altitude (m)"],
+            Wind_vectors["V_x (m/s)"]
+            )
+        Wind_y = np.interp(
+                    alt,
+                    Wind_vectors["Altitude (m)"],
+                    Wind_vectors["V_y (m/s)"]
+                    )
         F_x = get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho)
         F_y = get_force_comp(C_d_lat, A_lat, (Wind_y-V_y), rho)
         F_z = get_force_comp(C_d_z, A_z, -V_z, rho)
