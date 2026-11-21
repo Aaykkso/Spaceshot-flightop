@@ -424,6 +424,7 @@ def plot_descent(df): #needs work to be more comprehensive. I should probably ad
             plt.subplots_adjust(left=0.4, bottom=0.4)
             #I want to eventually make savefig save under simulations > Trial_no instead of under Kinematic Descent Plots
             plt.savefig(output_dir_main / output_dir_sub / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_{trial_no}:_{date_seed_str}.png", bbox_inches="tight")
+            plt.close("all")
 
     if debug:
         print("plot_descent completed")
