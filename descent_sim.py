@@ -285,8 +285,9 @@ def build_wind_vector(minalt, maxalt):
     return df
 
 def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weighted according to air density)
-    wmean = np.sum(((wind_global["V_x (m/s)"])**2)+((wind_global["V_y (m/s)"])**2)*(_ussa_lookup_df['rho']/_rho_interp(spaceport.elev)))
+    wmean = (np.sum(((wind_global["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)+((wind_global["V_y (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)*(_ussa_lookup_df['rho'][round(spaceport.elev):round(flight.apogee)]/_rho_interp(spaceport.elev))))/(len(wind_global["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)]))
     return wmean
+    #I apologize for how long this line is
 
 def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
     global summary_df
@@ -441,7 +442,8 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     for old_folder in Path(".").glob("Trial_*"): #replaces old folders with new ones. Each time the simulation runs, there's an auto commit so this won't cause us to lose old folders. 
         old_folder.unlink()
 
-    for old_summary in Path(".").glob("summary_stats_(generated_on):_*.csv"):
+    summary_dir = Path(__file__).resolve().parent / "Simulations"
+    for old_summary in summary_dir.glob("summary_stats_(generated_on):_*.csv"):
         old_summary.unlink()
 
     global debug
@@ -519,7 +521,6 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
     if debug:
         print("monte_carlo completed")
-
 
 def main():
     print()
