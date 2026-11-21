@@ -49,9 +49,6 @@ _z_lookup = np.arange(0, (max_alt_lookup+steps.ussa), steps.ussa) #Precompute de
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
-Output_Path = f"descent_sim_output_{datetime.now().replace(microsecond=0)}.csv"
-Summary_Path = f"summary_stats_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
-
 today = datetime.now()
 
 # Columns recorded for each simulation timestep.
@@ -290,6 +287,8 @@ def build_wind_vector(minalt, maxalt):
 
 def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
     global summary_df
+    global Summary_Path
+    Summary_Path = output_dir_main / f"summary_stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
     index = len(summary_df.index)
     if index != 0:
         summary_df.loc[index, "Trial No."] = int(summary_df.loc[(index-1), "Trial No."]) + 1 #ignore whatever error message this is
@@ -436,7 +435,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     for old_folder in Path(".").glob("Trial_*"): #replaces old folders with new ones. Each time the simulation runs, there's an auto commit so this won't cause us to lose old folders. 
         old_folder.unlink()
 
-    for old_summary in Path(".").glob("summary_stats_*.csv"):
+    for old_summary in Path(".").glob("summary_stats_(generated_on):_*.csv"):
         old_summary.unlink()
 
     global debug
@@ -466,6 +465,48 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         print(f"Trials completed: {trial_no} of {trials}", end="\r")
 
     summary_df.to_csv(Summary_Path, index=False)
+
+    with open("Simulations/about.txt", "w") as about: #write an about.txt file for the simulation. 
+        about.write(
+            "---Simulation Info---\n"+
+            "\n"+
+            f"Generated on {datetime.now().replace(microsecond=0)}\n"+
+            f"Ran {trials} trials with a timestep of {dt} second(s)\n"+
+            "\n"+
+            "Settings used from simsettings.py:\n"+
+            f"HWM2014 measurement step - {steps.hwm}km\n"+
+            f"USSA1976 measurement step - {steps.ussa}m\n"+
+            f"Maximum altitude lookup - {lookup.altmax}m\n"+
+            "\n"+
+            f"Rocket properties used from properties.py:\n"+
+            f"Dart dry mass - {dart.drymass}kg\n"+
+            f"Parachute area - {dart.parachute_area}m^2\n"+
+            f"Parachute drag coefficient - {dart.parachute_Cd}\n"+
+            f"IN (whatever that means idk tbh) - {dart.IN}\n"+
+            f"Nose drag coefficient - {dart.Cd_nose}\n"+
+            f"Fin drag coefficient - {dart.Cd_fins}\n"+
+            "\n"+
+            "I apologize but I don't know the units or context on any of the following parameters...\n"+
+            "\n"+
+            f"Diameter - {dart.diameter}\n"+
+            f"Length - {dart.length}\n"+
+            f"Nose length - {dart.nose_length}\n"+
+            f"Tube length - {dart.tube_length}\n"+
+            f"Fin area - {dart.fin_area}\n"+
+            "\n"+
+            "Okay the rest of this stuff I do know.\n"+
+            "\n"+
+            "Flight properties used from properties.py:\n"+
+            f"Apogee - {flight.apogee}m\n"+
+            "\n"+
+            "Launch site (Spaceport America) properties used from properties.py:\n"+
+            f"Elevation - {spaceport.elev}m\n"+
+            f"Lattitude - {spaceport.lat}°N\n"+
+            f"Longtitude - {spaceport.long}°W\n"+
+            "\n"*3+
+            "A summary of all simulations can be found in \"summary_stats_(generated_on):_(date).csv\"\n"+
+            "Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the \"Trial_(#)\" folder"
+        )
 
     print()
     print("Simulation complete!")
