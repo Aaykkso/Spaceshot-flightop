@@ -143,21 +143,37 @@ def rand_wind_date(is_today=False, year_lower=2000, year_upper=today.year, day_l
         print("rand_wind_date completed")
 
 def set_wind_env():
-    global env
     global hwm
+    global max_alt_uwyo
     rand_wind_date() 
 
-    env = Environment(
-        latitude=spaceport.lat,
-        longitude=spaceport.long,
-        elevation=spaceport.elev,
-        date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], 12) #still need to fix time
-    )
+    def u_wyo(): #I know func inside func is chud but ill fix it later. 
+        global env
+        env = Environment(
+            latitude=spaceport.lat,
+            longitude=spaceport.long,
+            elevation=spaceport.elev,
+            date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], 12) #still need to fix time
+        )
 
-    env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
-        type="wyoming_sounding",
-        file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%2012:00:00&id=72365" 
-    )
+        env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
+            type="wyoming_sounding",
+            file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%2012:00:00&id=72365" 
+            #For some reason, I couldn't access U Wyoming sounding over Purdue network, so I installed a VPN (I recommend Proton VPN since it's free and gets the job done). 
+        )
+
+    flag = True
+    while flag: #try setting the environment. If a sounding for a particular date isn't available, try again until it works.
+        try:  
+            u_wyo()
+            flag = False
+        except(
+            ImportError
+        ):
+            rand_wind_date()
+            u_wyo()
+
+    max_alt_uwyo = round(env._max_expected_height)
 
     hwm = HWM14(
         altlim=[0, lookup.altmax/1000], #note that hwm works in km, not m
@@ -258,9 +274,11 @@ Like many other things in this script, we need to make the wind vectors interpol
 Optimization is also in the gutter so that will need fixed before attempting monte carlo scale computing (what else is new)
 """
 
-def build_wind_vector(minalt, maxalt):
+def build_wind_vector():
     """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
     set_wind_env()
+    minalt = spaceport.elev
+    maxalt = max_alt_uwyo
     df = pd.DataFrame({"Altitude (m)": _z_lookup})
     df["V_x (m/s)"] = np.nan
     df["V_y (m/s)"] = np.nan
@@ -375,7 +393,7 @@ def descent_sim(dt: float, toggle_wind_bool=True):
 
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
         #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
-        Wind_vectors = build_wind_vector(spaceport.elev, 32976) #see uwyoming weather website
+        Wind_vectors = build_wind_vector() 
         print("Wind vectors built. Beginning simulaton...")
     else:
         Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
@@ -408,7 +426,7 @@ def descent_sim(dt: float, toggle_wind_bool=True):
         x += get_dP(V_x, dt)
         y += get_dP(V_y, dt)
         alt += get_dP(V_z, dt)
-    print(out_df)
+    #print(out_df)
     global wind_global 
     wind_global = Wind_vectors
 
@@ -530,7 +548,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(2, 1)
+    monte_carlo(50, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
 
