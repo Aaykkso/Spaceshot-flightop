@@ -1,7 +1,7 @@
 ---Simulation Info---
 
-Generated on 2026-11-22 17:44:01
-Ran 2 trials with a timestep of 1 second(s)
+Generated on 2026-11-22 23:21:28
+Ran 50 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
 HWM2014 measurement step - 0.01km
