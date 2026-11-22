@@ -145,7 +145,7 @@ def rand_wind_date(is_today=False, year_lower=2000, year_upper=today.year, day_l
 def set_wind_env():
     global env
     global hwm
-    rand_wind_date(is_today=True) #is_Today only for a quick fix. 
+    rand_wind_date() 
 
     env = Environment(
         latitude=spaceport.lat,
@@ -155,12 +155,8 @@ def set_wind_env():
     )
 
     env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
-        #type="wyoming_sounding",
-        #file="https://weather.uwyo.edu/wsgi/sounding?datetime=2026-11-16%2012:00:00&id=72365&src=BUFR&type=TEXT:LIST" #this link is only for a specific date, needs fixing
-        #had to temporarily disable this since u wyoming sounding went down (idk why)
-        type="forecast",
-        file="GFS"
-        #should use sondehub instead maybe
+        type="wyoming_sounding",
+        file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%2012:00:00&id=72365" 
     )
 
     hwm = HWM14(
@@ -534,7 +530,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(2, 0.05)
+    monte_carlo(2, 1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
 
