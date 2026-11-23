@@ -1,12 +1,15 @@
 ---Simulation Info---
 
-Generated on 2026-11-22 23:21:28
+Generated on 2026-11-23 19:45:13
 Ran 50 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
 HWM2014 measurement step - 0.01km
 USSA1976 measurement step - 1m
 Maximum altitude lookup - 150000m
+Random date year range - from 2016 to 2026
+Random date day range (day of year) - from 91 to 121
+Override and use today's date - False
 
 Rocket properties used from properties.py:
 Dart dry mass - 6.12kg

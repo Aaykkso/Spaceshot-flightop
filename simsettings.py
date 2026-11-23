@@ -7,3 +7,10 @@ class steps:
 
 class lookup:
     altmax = 150000 #maximum altitude lookup in m
+
+class randdate:
+    is_today = False
+    year_lower = 2016
+    year_upper = 2026
+    day_lower = 91 #April 1
+    day_upper = 121 #May 1

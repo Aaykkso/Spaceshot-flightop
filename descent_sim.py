@@ -25,7 +25,7 @@ from scipy.interpolate import interp1d
 import properties
 from properties import dart, flight, spaceport
 import simsettings
-from simsettings import steps, lookup
+from simsettings import steps, lookup, randdate
 import subprocess
 print("Libraries imported successfully")
 
@@ -110,7 +110,13 @@ def auto_commit(message="Automatic commit"): #auto commit function so we don't l
     if debug:
         print("auto_commit completed")
 
-def rand_wind_date(is_today=False, year_lower=2000, year_upper=today.year, day_lower=1, day_upper=365): #gets a random date unless user specifies ranges with day_lower and day_upper
+def rand_wind_date(): #gets a random date unless user specifies ranges with day_lower and day_upper
+    is_today = randdate.is_today
+    year_lower = randdate.year_lower
+    year_upper = randdate.year_upper
+    day_lower = randdate.day_lower
+    day_upper = randdate.day_upper
+
     global today
     if not is_today:
         year = rdm.randint(year_lower, year_upper)
@@ -144,8 +150,7 @@ def rand_wind_date(is_today=False, year_lower=2000, year_upper=today.year, day_l
 
 def set_wind_env():
     global hwm
-    global max_alt_uwyo
-    rand_wind_date() 
+    global max_alt_uwyo 
 
     def u_wyo(): #I know func inside func is chud but ill fix it later. 
         global env
@@ -162,16 +167,22 @@ def set_wind_env():
             #For some reason, I couldn't access U Wyoming sounding over Purdue network, so I installed a VPN (I recommend Proton VPN since it's free and gets the job done). 
         )
 
-    flag = True
-    while flag: #try setting the environment. If a sounding for a particular date isn't available, try again until it works.
+    retry = 0 #retry counter for how many times the wind builder attempts to load a new radiosonde. 
+    while retry < 5: #try setting the environment. If a sounding for a particular date isn't available, try again until it works.
         try:  
+            rand_wind_date()
             u_wyo()
-            flag = False
+            retry = 0
+            break
         except(
             ImportError
         ):
-            rand_wind_date()
-            u_wyo()
+            retry += 1
+            if retry >= 5:
+                print("Attempted to load a radiosonde 5 times and failed.")
+                sys.exit()
+            else:
+                continue
 
     max_alt_uwyo = round(env._max_expected_height)
 
@@ -509,6 +520,9 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"HWM2014 measurement step - {steps.hwm}km\n"+
             f"USSA1976 measurement step - {steps.ussa}m\n"+
             f"Maximum altitude lookup - {lookup.altmax}m\n"+
+            f"Random date year range - from {randdate.year_lower} to {randdate.year_upper}\n"+
+            f"Random date day range (day of year) - from {randdate.day_lower} to {randdate.day_upper}\n"+
+            f"Override and use today's date - {randdate.is_today}\n"+
             "\n"+
             f"Rocket properties used from properties.py:\n"+
             f"Dart dry mass - {dart.drymass}kg\n"+
