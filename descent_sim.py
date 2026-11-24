@@ -7,12 +7,19 @@ import math
 import random as rdm
 import sys
 import shutil
+import warnings
 import pathlib
 from pathlib import Path
 import scipy
 import inspect
 import matplotlib.pyplot as plt
 import numpy as np
+warnings.filterwarnings(
+    "ignore",
+    message=r"divide by zero encountered",
+    category=RuntimeWarning,
+    module=r"rocketpy\.mathutils(?:\..*)?",
+)
 import pandas as pd
 import ussa1976
 import rocketpy
@@ -419,7 +426,7 @@ def descent_sim(dt: float, toggle_wind_bool=True):
         #empty strings are a work in progress.
         rho = get_Density(alt)
         # Wind values are looked up at the nearest whole-meter altitude.
-        if alt < flight.depalt and not dep_complete:
+        if alt < flight.depalt and not dep_complete: #I tried this and wind air resistance reaches nearly 10,000 N at deployment. That doesn't feel right.
             dep_time += dt
             C_d_z, A_z, dep_started, dep_complete = parachute.deploy(Cd_i=dart.Cd_nose, A_i=(((dart.diameter*dart.IN/2)**2)*math.pi), Cd_f=dart.parachute_Cd, A_f=dart.parachute_area, t=dep_time)
         Wind_x = np.interp(
