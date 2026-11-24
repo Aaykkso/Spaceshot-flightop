@@ -23,7 +23,7 @@ from datetime import datetime, timedelta
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
 import properties
-from properties import dart, flight, spaceport
+from properties import dart, flight, parachute, spaceport
 import simsettings
 from simsettings import steps, lookup, randdate
 import subprocess
@@ -389,9 +389,9 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     out_df = pd.DataFrame(output_format) #reset out_df each time
 
     drymass = dart.drymass
-    C_d_z = dart.parachute_Cd
+    C_d_z = dart.Cd_nose
     C_d_lat, A_lat = Cd_lateral(dart.diameter, dart.length, dart.nose_length, dart.tube_length, dart.fin_area)
-    A_z = dart.parachute_area
+    A_z = (((dart.diameter*dart.IN/2)**2)*math.pi)
     alt_initial = flight.apogee
 
     t = 0
@@ -401,6 +401,10 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     V_x = 0
     V_y = 0
     V_z = 0
+
+    dep_complete = False #has deployment completed?
+    dep_started = False #has deployment started
+    dep_time = 0 #time elapsed since deployment
 
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
         #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
@@ -415,6 +419,9 @@ def descent_sim(dt: float, toggle_wind_bool=True):
         #empty strings are a work in progress.
         rho = get_Density(alt)
         # Wind values are looked up at the nearest whole-meter altitude.
+        if alt < flight.depalt and not dep_complete:
+            dep_time += dt
+            C_d_z, A_z, dep_started, dep_complete = parachute.deploy(Cd_i=dart.Cd_nose, A_i=(((dart.diameter*dart.IN/2)**2)*math.pi), Cd_f=dart.parachute_Cd, A_f=dart.parachute_area, t=dep_time)
         Wind_x = np.interp(
             alt,
             Wind_vectors["Altitude (m)"],
@@ -562,7 +569,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(50, 0.1)
+    monte_carlo(1, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
 
