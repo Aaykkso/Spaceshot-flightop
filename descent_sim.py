@@ -2,7 +2,13 @@
 Monte Carlo drift simulation. Includes lots of physics and data analysis. 
 """
 
-print("Importing libraries", end="\r")
+main_str = ""
+
+def status_update(message: str, newline: bool = False):
+    status = f"{main_str} | {message}" if main_str else message
+    print(status, end="\n" if newline else "\r", flush=True)
+
+status_update("Importing libraries")
 import math
 import random as rdm
 import sys
@@ -34,7 +40,7 @@ from properties import dart, flight, parachute, spaceport
 import simsettings
 from simsettings import steps, lookup, randdate
 import subprocess
-print("Libraries imported successfully", end="\r")
+status_update("Libraries imported successfully")
 
 """
 SUPER DUPER IMPORTANT!!!
@@ -54,8 +60,6 @@ max_alt_lookup = lookup.altmax
 _z_lookup = np.arange(0, (max_alt_lookup+steps.ussa), steps.ussa) #Precompute density values so each simulation step can use interpolation.
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
-main_str = f"" #status update string. Gets re-assigned when sim is running
-
 today = datetime.now()
 
 # Columns recorded for each simulation timestep.
@@ -102,7 +106,7 @@ wind_global = pd.DataFrame({}) #used for summary stats
 debug = False
 
 def auto_commit(message="Automatic commit"): #auto commit function so we don't lose large simulations
-    print(main_str + "Committing results to GitHub", end="\r")
+    status_update("Committing results to GitHub")
 
     # Stage all changes
     subprocess.run(["git", "add", "."], check=True)
@@ -117,10 +121,10 @@ def auto_commit(message="Automatic commit"): #auto commit function so we don't l
     subprocess.run(["git", "push"], check=True)
 
     if debug:
-        print("auto_commit completed")
+        status_update("auto_commit completed", newline=True)
 
 def rand_wind_date(): #gets a random date unless user specifies ranges with day_lower and day_upper
-    print(main_str + "Selecting random simulation date", end="\r")
+    status_update("Selecting random simulation date")
 
     is_today = randdate.is_today
     year_lower = randdate.year_lower
@@ -157,16 +161,16 @@ def rand_wind_date(): #gets a random date unless user specifies ranges with day_
     }
 
     if debug:
-        print("rand_wind_date completed")
+        status_update("rand_wind_date completed", newline=True)
 
 def set_wind_env():
-    print(main_str + "Setting wind environments", end="\r")
+    status_update("Setting wind environments")
 
     global hwm
     global max_alt_uwyo 
 
     def u_wyo(): #I know func inside func is chud but ill fix it later. 
-        print(main_str + "Setting RocketPy U Wyoming wind environment (lower)", end="\r")
+        status_update("Setting RocketPy U Wyoming wind environment (lower)")
 
         global env
         env = Environment(
@@ -176,7 +180,7 @@ def set_wind_env():
             date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], 12) #still need to fix time
         )
 
-        print(main_str + "Scraping U Wyoming sounding database", end="\r")
+        status_update("Scraping U Wyoming sounding database")
         env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
             type="wyoming_sounding",
             file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%2012:00:00&id=72365" 
@@ -195,16 +199,16 @@ def set_wind_env():
         ):
             retry += 1
             if retry >= 5:
-                print(main_str + "Attempted to load a radiosonde 5 times and failed.")
-                print("Please inspect the network connection and radiosonde database.")
-                print("Closing program...")
+                status_update("Attempted to load a radiosonde 5 times and failed.", newline=True)
+                status_update("Please inspect the network connection and radiosonde database.", newline=True)
+                status_update("Closing program...", newline=True)
                 sys.exit()
             else:
                 continue
 
     max_alt_uwyo = round(env._max_expected_height)
 
-    print(main_str + "Setting NASA High Wind Model 2014 wind environment (upper)", end="\r")
+    status_update("Setting NASA High Wind Model 2014 wind environment (upper)")
     hwm = HWM14(
         altlim=[0, lookup.altmax/1000], #note that hwm works in km, not m
         altstp=steps.hwm,
@@ -247,7 +251,7 @@ def set_wind_env():
     )
 
     if debug:
-        print("set_wind_env completed")
+        status_update("set_wind_env completed", newline=True)
 
 def ussa_df(low, high, step): #geometric? altitude in meters
     z = np.arange(low, (high+1), step)
@@ -307,7 +311,7 @@ Optimization is also in the gutter so that will need fixed before attempting mon
 def build_wind_vector():
     """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
 
-    print(main_str + "Building wind vectors", end="\r")
+    status_update("Building wind vectors")
 
     set_wind_env()
     minalt = spaceport.elev
@@ -331,12 +335,12 @@ def build_wind_vector():
     ))
 
     if debug:
-        print("build_wind_vector completed")
+        status_update("build_wind_vector completed", newline=True)
 
     return df
 
 def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weighted according to air density)
-    print(main_str + "Calculating weighted mean wind magnitude", end="\r")
+    status_update("Calculating weighted mean wind magnitude")
 
     x_square = ((wind_global["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)
     y_square = ((wind_global["V_y (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)
@@ -348,7 +352,7 @@ def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weig
     #I apologize for how long this line is
 
 def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
-    print(main_str + "Generating summary stats", end="\r")
+    status_update("Generating summary stats")
 
     global summary_df
     global Summary_Path
@@ -382,7 +386,7 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
     #updates global summary_df so no return statement necessary
 
     if debug:
-        print("summary_stats completed")
+        status_update("summary_stats completed", newline=True)
 
 def Cd_lateral(diameter, length, nose_length, tube_length, fin_area):
     IN = dart.IN
@@ -415,7 +419,7 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     ``dt`` is the simulation timestep in seconds
     """
 
-    print(main_str + "Starting new simulation", end="\r")
+    status_update("Starting new simulation")
 
     global out_df
     out_df = pd.DataFrame(output_format) #reset out_df each time
@@ -446,7 +450,7 @@ def descent_sim(dt: float, toggle_wind_bool=True):
         Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})
     sim_time_building = datetime.now()
 
-    print(main_str + "Simulating descent", end="\r")
+    status_update("Simulating descent")
     while alt > spaceport.elev:
         # Record the current state before advancing to the next timestep.
         #empty strings are a work in progress.
@@ -481,14 +485,14 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     wind_global = Wind_vectors
 
     if debug:
-        print("descent_sim completed")
+        status_update("descent_sim completed", newline=True)
 
     #out_df.to_csv(Output_Path)
 
 def plot_descent(df): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time. 
     """Save a time-series plot for each recorded simulation quantity."""
 
-    print(main_str + "Plotting descent", end="\r")
+    status_update("Plotting descent")
 
     x = df["Time (s)"]
     for key in output_format.keys():
@@ -506,7 +510,7 @@ def plot_descent(df): #needs work to be more comprehensive. I should probably ad
             plt.close("all")
 
     if debug:
-        print("plot_descent completed")
+        status_update("plot_descent completed", newline=True)
 
 def monte_carlo(trials: int, dt: float, status_check=False):
     """
@@ -532,14 +536,18 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     alt_initial = flight.apogee
     C_d_lat, A_lat = Cd_lateral(dart.diameter, dart.length, dart.nose_length, dart.tube_length, dart.fin_area)
     print()
-    print(f"Starting Monte Carlo sim of {trials} trials with timestep of {dt} seconds. This will take about {"(insert time estimate here)"} minutes.")
+    status_update(
+        f"Starting Monte Carlo sim of {trials} trials with timestep of {dt} seconds. "
+        f'This will take about "(insert time estimate here)" minutes.',
+        newline=True,
+    )
     print()
     global output_dir_main
     global output_dir_sub
     global date_seed_str
     global trial_no
-    main_str = f"Trials completed: 0 of {trials} (0.00%) | "
-    print(main_str, end="\r", flush=True)
+    main_str = f"Trials completed: 0 of {trials} (0.00%)"
+    status_update("Starting first trial")
     output_dir_main = Path(__file__).resolve().parent / "Simulations"
     output_dir_main.mkdir(parents=True, exist_ok=True)
     for trial_no in range(1, trials+1):
@@ -549,16 +557,16 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         output_dir_sub.mkdir(parents=True, exist_ok=True)
         plot_descent(out_df)
         summary_stats(out_df)
-        main_str = f"Trials completed: {trial_no} of {trials} ({((trial_no/trials)*100):.2f}%) | "
-        print(main_str + "Writing output to CSV", end="\r")
+        main_str = f"Trials completed: {trial_no} of {trials} ({((trial_no/trials)*100):.2f}%)"
+        status_update("Writing output to CSV")
         out_df.to_csv(output_dir_sub / f"output_{trial_no}:_{date_seed_str}.csv", index=False)
 
     print()
-    main_str = f"All trials complete. Saving results... | "
-    print(main_str + "Writing summary to CSV", end="\r")
+    main_str = "All trials complete. Saving results..."
+    status_update("Writing summary to CSV")
     summary_df.to_csv(Summary_Path, index=False)
 
-    print(main_str + "Writing about.txt", end="\r")
+    status_update("Writing about.txt")
     with open("Simulations/about.txt", "w") as about: #write an about.txt file for the simulation. 
         about.write(
             "---Simulation Info---\n"+
@@ -608,17 +616,17 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     print()
     main_str = ""
     if debug:
-        print("monte_carlo completed")
+        status_update("monte_carlo completed", newline=True)
 
 def main():
     print()
     monte_carlo(5, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
-    print("Simulation complete!")
+    status_update("Simulation complete!", newline=True)
 
     if debug:
-        print("main completed")
+        status_update("main completed", newline=True)
 
 if __name__ == "__main__":
     main()
