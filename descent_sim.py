@@ -643,7 +643,7 @@ def main():
     print()
     monte_carlo(1, 0.1)
     auto_commit() #auto commit so we don't lose big sims
-    #change this comment to force manual commit
+    #change this comment to force manual commit. Manual commit on 11/29/26
     status_update("Simulation complete!", newline=True)
 
     if debug:
