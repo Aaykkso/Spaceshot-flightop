@@ -17,6 +17,7 @@ import math
 import random as rdm
 import sys
 import shutil
+import time
 import warnings
 import pathlib
 from pathlib import Path
@@ -521,8 +522,6 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     """
     Same parameters as descent_sim, except for Cd_lat and A_lat since they are calculated with Cd_lateral. Plus no. of trials. 
     """
-    timestart = datetime.now()
-
     global main_str
     main_dir = Path(__file__).resolve().parent / "Simulations"
 
@@ -545,7 +544,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     print()
     status_update(
         f"Starting Monte Carlo sim of {trials} trials with timestep of {dt} seconds. "
-        f'This will take about "(insert time estimate here)" minutes.',
+        f'This will take about {misc.timeinit*trials} minutes.',
         newline=True,
     )
     print()
@@ -553,25 +552,35 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     global output_dir_sub
     global date_seed_str
     global trial_no
-    main_str = f"Trials completed: 0 of {trials} (0.00%)"
+    initial_remaining_seconds = misc.timeinit * 60 * trials
+    main_str = (
+        f"Trials completed: 0 of {trials} (0.00%). "
+        f"About {initial_remaining_seconds / 60:.1f} minutes remaining"
+    )
     status_update("Starting first trial")
     output_dir_main = Path(__file__).resolve().parent / "Simulations"
     output_dir_main.mkdir(parents=True, exist_ok=True)
-    last_trial_time = misc.timeinit
+    elapsed_trial_seconds = 0.0
     for trial_no in range(1, trials+1):
-        trialstart = datetime.now().replace(microsecond=0)
+        trialstart = time.perf_counter()
         descent_sim(dt)
         date_seed_str = f"{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}-{rand_date_dict["year"]}"
         output_dir_sub = output_dir_main / f"Trial_{trial_no}:_{date_seed_str}"
         output_dir_sub.mkdir(parents=True, exist_ok=True)
         plot_descent(out_df)
         summary_stats(out_df)
-        time_remain = last_trial_time * (trials - trial_no)
-        main_str = f"Trials completed: {trial_no} of {trials} ({((trial_no/trials)*100):.2f}%). About {time_remain} remaining"
         status_update("Writing output to CSV")
         out_df.to_csv(output_dir_sub / f"output_{trial_no}:_{date_seed_str}.csv", index=False)
-        trialend = datetime.now().replace(microsecond=0)
-        last_trial_time = trialend - trialstart
+        elapsed_trial_seconds += time.perf_counter() - trialstart
+        remaining_seconds = (
+            elapsed_trial_seconds / trial_no * (trials - trial_no)
+        )
+        main_str = (
+            f"Trials completed: {trial_no} of {trials} "
+            f"({((trial_no/trials)*100):.2f}%). "
+            f"About {remaining_seconds / 60:.1f} minutes remaining"
+        )
+        status_update("Trial output saved")
 
     print()
     main_str = "All trials complete. Saving results..."
@@ -632,7 +641,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(5, 0.1)
+    monte_carlo(4, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
     status_update("Simulation complete!", newline=True)
