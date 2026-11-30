@@ -6,7 +6,10 @@ main_str = ""
 
 def status_update(message: str, newline: bool = False):
     status = f"{main_str} | {message}" if main_str else message
-    print(status, end="\n" if newline else "\r", flush=True)
+    if newline:
+        print(f"\r\033[2K{status}", flush=True)
+    else:
+        print(f"\r\033[2K{status}", end="", flush=True)
 
 status_update("Importing libraries")
 import math
@@ -119,6 +122,8 @@ def auto_commit(message="Automatic commit"): #auto commit function so we don't l
 
     # Push to GitHub
     subprocess.run(["git", "push"], check=True)
+
+    print()
 
     if debug:
         status_update("auto_commit completed", newline=True)
@@ -620,7 +625,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(5, 0.1)
+    monte_carlo(2, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
     status_update("Simulation complete!", newline=True)
