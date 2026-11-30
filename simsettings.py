@@ -15,3 +15,6 @@ class randdate:
     year_upper = 2026
     day_lower = 91 #April 1
     day_upper = 121 #May 1
+
+class misc:
+    timeinit = 10 #initial estimate of how long one sim takes in seconds
