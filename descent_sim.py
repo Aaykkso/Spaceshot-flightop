@@ -559,7 +559,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     output_dir_main.mkdir(parents=True, exist_ok=True)
     last_trial_time = misc.timeinit
     for trial_no in range(1, trials+1):
-        trialstart = datetime.now()
+        trialstart = datetime.now().replace(microsecond=0)
         descent_sim(dt)
         date_seed_str = f"{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}-{rand_date_dict["year"]}"
         output_dir_sub = output_dir_main / f"Trial_{trial_no}:_{date_seed_str}"
@@ -567,10 +567,10 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         plot_descent(out_df)
         summary_stats(out_df)
         time_remain = last_trial_time * (trials - trial_no)
-        main_str = f"Trials completed: {trial_no} of {trials} ({((trial_no/trials)*100):.2f}%). About {time_remain} seconds remaining"
+        main_str = f"Trials completed: {trial_no} of {trials} ({((trial_no/trials)*100):.2f}%). About {time_remain} remaining"
         status_update("Writing output to CSV")
         out_df.to_csv(output_dir_sub / f"output_{trial_no}:_{date_seed_str}.csv", index=False)
-        trialend = datetime.now()
+        trialend = datetime.now().replace(microsecond=0)
         last_trial_time = trialend - trialstart
 
     print()
@@ -632,7 +632,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(2, 0.1)
+    monte_carlo(5, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
     status_update("Simulation complete!", newline=True)

@@ -17,4 +17,4 @@ class randdate:
     day_upper = 121 #May 1
 
 class misc:
-    timeinit = 10 #initial estimate of how long one sim takes in seconds
+    timeinit = "00:00:30" #initial estimate of how long one sim takes in seconds
