@@ -641,7 +641,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(4, 0.1)
+    monte_carlo(1, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
     status_update("Simulation complete!", newline=True)
