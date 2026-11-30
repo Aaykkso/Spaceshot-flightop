@@ -2,7 +2,8 @@
 Store settings for simulation that aren't timestep or number of trials here.
 """
 class steps:
-    hwm = 0.01 #hwm wind measurement interval in km
+    rp_env = 1 #rocketpy environment interval in m
+    hwm = 0.001 #hwm wind measurement interval in km
     ussa = 1 #ussa atmospheric measurement step in m
 
 class lookup:

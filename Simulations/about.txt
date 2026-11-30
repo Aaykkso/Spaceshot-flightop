@@ -1,10 +1,10 @@
 ---Simulation Info---
 
-Generated on 2026-11-24 17:41:41
+Generated on 2026-11-30 00:08:55
 Ran 1 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
-HWM2014 measurement step - 0.01km
+HWM2014 measurement step - 0.001km
 USSA1976 measurement step - 1m
 Maximum altitude lookup - 150000m
 Random date year range - from 2016 to 2026

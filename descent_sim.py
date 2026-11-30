@@ -301,16 +301,19 @@ def build_wind_vector():
     df["V_x (m/s)"] = np.nan
     df["V_y (m/s)"] = np.nan
 
-    for alt in range(minalt, (maxalt + 1)):
-        df.loc[alt, "V_x (m/s)"] = (env.wind_velocity_x(alt))
-        df.loc[alt, "V_y (m/s)"] = (env.wind_velocity_y(alt))
-    
-    hwm_altitudes_km = np.arange(np.asarray(hwmV_x).size)
-    hwm_altitudes_m = hwm_altitudes_km * 1000
+    altarray_rp = np.arange(minalt, maxalt + 1, steps.rp_env)
 
-    for alt in range((maxalt + 1), (max_alt_lookup + 1)):
-        df.loc[alt, "V_x (m/s)"] = hwmV_x(alt)
-        df.loc[alt, "V_y (m/s)"] = hwmV_y(alt)
+    df.loc[altarray_rp, ["V_x (m/s)", "V_y (m/s)"]] = np.column_stack((
+        env.wind_velocity_x(altarray_rp),
+        env.wind_velocity_y(altarray_rp)
+    ))
+    
+    altarray_hwm = np.arange(maxalt + 1, max_alt_lookup + 1, (steps.hwm*1000)) #hwm works in km
+
+    df.loc[altarray_hwm, ["V_x (m/s)", "V_y (m/s)"]] = np.column_stack((
+        hwmV_x(altarray_hwm),
+        hwmV_y(altarray_hwm)
+    ))
 
     if debug:
         print("build_wind_vector completed")
