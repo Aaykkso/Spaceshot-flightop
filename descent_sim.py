@@ -2,7 +2,7 @@
 Monte Carlo drift simulation. Includes lots of physics and data analysis. 
 """
 
-print("Importing libraries...")
+print("Importing libraries", end="\r")
 import math
 import random as rdm
 import sys
@@ -34,7 +34,7 @@ from properties import dart, flight, parachute, spaceport
 import simsettings
 from simsettings import steps, lookup, randdate
 import subprocess
-print("Libraries imported successfully")
+print("Libraries imported successfully", end="\r")
 
 """
 SUPER DUPER IMPORTANT!!!
@@ -54,6 +54,7 @@ max_alt_lookup = lookup.altmax
 _z_lookup = np.arange(0, (max_alt_lookup+steps.ussa), steps.ussa) #Precompute density values so each simulation step can use interpolation.
 _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
 _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
+main_str = f"" #status update string. Gets re-assigned when sim is running
 
 today = datetime.now()
 
@@ -101,6 +102,7 @@ wind_global = pd.DataFrame({}) #used for summary stats
 debug = False
 
 def auto_commit(message="Automatic commit"): #auto commit function so we don't lose large simulations
+    print(main_str + "Committing results to GitHub", end="\r")
 
     # Stage all changes
     subprocess.run(["git", "add", "."], check=True)
@@ -118,6 +120,8 @@ def auto_commit(message="Automatic commit"): #auto commit function so we don't l
         print("auto_commit completed")
 
 def rand_wind_date(): #gets a random date unless user specifies ranges with day_lower and day_upper
+    print(main_str + "Selecting random simulation date", end="\r")
+
     is_today = randdate.is_today
     year_lower = randdate.year_lower
     year_upper = randdate.year_upper
@@ -156,10 +160,14 @@ def rand_wind_date(): #gets a random date unless user specifies ranges with day_
         print("rand_wind_date completed")
 
 def set_wind_env():
+    print(main_str + "Setting wind environments", end="\r")
+
     global hwm
     global max_alt_uwyo 
 
     def u_wyo(): #I know func inside func is chud but ill fix it later. 
+        print(main_str + "Setting RocketPy U Wyoming wind environment (lower)", end="\r")
+
         global env
         env = Environment(
             latitude=spaceport.lat,
@@ -168,6 +176,7 @@ def set_wind_env():
             date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], 12) #still need to fix time
         )
 
+        print(main_str + "Scraping U Wyoming sounding database", end="\r")
         env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
             type="wyoming_sounding",
             file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%2012:00:00&id=72365" 
@@ -186,13 +195,16 @@ def set_wind_env():
         ):
             retry += 1
             if retry >= 5:
-                print("Attempted to load a radiosonde 5 times and failed.")
+                print(main_str + "Attempted to load a radiosonde 5 times and failed.")
+                print("Please inspect the network connection and radiosonde database.")
+                print("Closing program...")
                 sys.exit()
             else:
                 continue
 
     max_alt_uwyo = round(env._max_expected_height)
 
+    print(main_str + "Setting NASA High Wind Model 2014 wind environment (upper)", end="\r")
     hwm = HWM14(
         altlim=[0, lookup.altmax/1000], #note that hwm works in km, not m
         altstp=steps.hwm,
@@ -294,6 +306,9 @@ Optimization is also in the gutter so that will need fixed before attempting mon
 
 def build_wind_vector():
     """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
+
+    print(main_str + "Building wind vectors", end="\r")
+
     set_wind_env()
     minalt = spaceport.elev
     maxalt = max_alt_uwyo
@@ -321,6 +336,8 @@ def build_wind_vector():
     return df
 
 def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weighted according to air density)
+    print(main_str + "Calculating weighted mean wind magnitude", end="\r")
+
     x_square = ((wind_global["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)
     y_square = ((wind_global["V_y (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)
     weight = (_ussa_lookup_df['rho'][round(spaceport.elev):round(flight.apogee)]/_rho_interp(spaceport.elev))
@@ -331,6 +348,8 @@ def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weig
     #I apologize for how long this line is
 
 def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
+    print(main_str + "Generating summary stats", end="\r")
+
     global summary_df
     global Summary_Path
     Summary_Path = output_dir_main / f"summary_stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
@@ -395,6 +414,9 @@ def descent_sim(dt: float, toggle_wind_bool=True):
 
     ``dt`` is the simulation timestep in seconds
     """
+
+    print(main_str + "Starting new simulation", end="\r")
+
     global out_df
     out_df = pd.DataFrame(output_format) #reset out_df each time
 
@@ -419,11 +441,12 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
         #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
         Wind_vectors = build_wind_vector() 
-        print("Wind vectors built. Beginning simulaton...")
     else:
         Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
         Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})
     sim_time_building = datetime.now()
+
+    print(main_str + "Simulating descent", end="\r")
     while alt > spaceport.elev:
         # Record the current state before advancing to the next timestep.
         #empty strings are a work in progress.
@@ -454,7 +477,6 @@ def descent_sim(dt: float, toggle_wind_bool=True):
         x += get_dP(V_x, dt)
         y += get_dP(V_y, dt)
         alt += get_dP(V_z, dt)
-    #print(out_df)
     global wind_global 
     wind_global = Wind_vectors
 
@@ -465,6 +487,9 @@ def descent_sim(dt: float, toggle_wind_bool=True):
 
 def plot_descent(df): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time. 
     """Save a time-series plot for each recorded simulation quantity."""
+
+    print(main_str + "Plotting descent", end="\r")
+
     x = df["Time (s)"]
     for key in output_format.keys():
         if str(key) != "Time (s)":
@@ -487,6 +512,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     """
     Same parameters as descent_sim, except for Cd_lat and A_lat since they are calculated with Cd_lateral. Plus no. of trials. 
     """
+    global main_str
     main_dir = Path(__file__).resolve().parent / "Simulations"
 
     for old_folder in main_dir.glob("Trial_*"): #replaces old folders with new ones. Each time the simulation runs, there's an auto commit so this won't cause us to lose old folders. 
@@ -512,6 +538,8 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     global output_dir_sub
     global date_seed_str
     global trial_no
+    main_str = f"Trials completed: 0 of {trials} (0.00%) | "
+    print(main_str, end="\r", flush=True)
     output_dir_main = Path(__file__).resolve().parent / "Simulations"
     output_dir_main.mkdir(parents=True, exist_ok=True)
     for trial_no in range(1, trials+1):
@@ -521,11 +549,16 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         output_dir_sub.mkdir(parents=True, exist_ok=True)
         plot_descent(out_df)
         summary_stats(out_df)
+        main_str = f"Trials completed: {trial_no} of {trials} ({((trial_no/trials)*100):.2f}%) | "
+        print(main_str + "Writing output to CSV", end="\r")
         out_df.to_csv(output_dir_sub / f"output_{trial_no}:_{date_seed_str}.csv", index=False)
-        print(f"Trials completed: {trial_no} of {trials}", end="\r")
 
+    print()
+    main_str = f"All trials complete. Saving results... | "
+    print(main_str + "Writing summary to CSV", end="\r")
     summary_df.to_csv(Summary_Path, index=False)
 
+    print(main_str + "Writing about.txt", end="\r")
     with open("Simulations/about.txt", "w") as about: #write an about.txt file for the simulation. 
         about.write(
             "---Simulation Info---\n"+
@@ -534,6 +567,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"Ran {trials} trials with a timestep of {dt} second(s)\n"+
             "\n"+
             "Settings used from simsettings.py:\n"+
+            f"RocketPy Environment measurement step - {steps.rp_env}m\n"+
             f"HWM2014 measurement step - {steps.hwm}km\n"+
             f"USSA1976 measurement step - {steps.ussa}m\n"+
             f"Maximum altitude lookup - {lookup.altmax}m\n"+
@@ -572,16 +606,16 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         )
 
     print()
-    print("Simulation complete!")
-
+    main_str = ""
     if debug:
         print("monte_carlo completed")
 
 def main():
     print()
-    monte_carlo(1, 0.1)
+    monte_carlo(5, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit
+    print("Simulation complete!")
 
     if debug:
         print("main completed")
