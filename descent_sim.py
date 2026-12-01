@@ -195,7 +195,7 @@ def set_wind_env():
         )
 
     retry = 0 #retry counter for how many times the wind builder attempts to load a new radiosonde. 
-    while retry < 5: #try setting the environment. If a sounding for a particular date isn't available, try again until it works.
+    while retry < 3: #try setting the environment. If a sounding for a particular date isn't available, try again until it works.
         try:  
             rand_wind_date()
             u_wyo()
@@ -205,8 +205,8 @@ def set_wind_env():
             ImportError
         ):
             retry += 1
-            if retry >= 5:
-                status_update("Attempted to load a radiosonde 5 times and failed.", newline=True)
+            if retry >= 3:
+                status_update("Attempted to load a radiosonde 3 times and failed.", newline=True)
                 status_update("Please inspect the network connection and radiosonde database.", newline=True)
                 status_update("Closing program...", newline=True)
                 sys.exit()
@@ -222,7 +222,7 @@ def set_wind_env():
 
         year=rand_date_dict["year"],
         day=rand_date_dict["hwm_day"],
-        ut=mst_to_ut(randdate.hour), #needs work
+        ut=mst_to_ut(randdate.hour), 
 
         glat=spaceport.lat,
         glon=spaceport.long,
@@ -311,8 +311,9 @@ def mst_to_ut(hour: float): #converts ut time to mountain standard time (not day
     if mod > 6: #round to nearest 12-hour interval
         select = (ut - mod) + 12
     else:
-        select = int(round(ut - mod))
-    return select
+        select = (ut - mod)
+    utout = int(round(select))
+    return utout
 
 """
 A note about build_wind_vector_uwyoming:
