@@ -190,7 +190,7 @@ def set_wind_env():
         status_update("Scraping U Wyoming sounding database")
         env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
             type="wyoming_sounding",
-            file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%2012:00:00&id=72365" 
+            file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%20{mst_to_ut(randdate.hour)}:00:00&id=72365" 
             #For some reason, I couldn't access U Wyoming sounding over Purdue network, so I installed a VPN (I recommend Proton VPN since it's free and gets the job done). 
         )
 
@@ -222,7 +222,7 @@ def set_wind_env():
 
         year=rand_date_dict["year"],
         day=rand_date_dict["hwm_day"],
-        ut=19.0, #needs work
+        ut=mst_to_ut(randdate.hour), #needs work
 
         glat=spaceport.lat,
         glon=spaceport.long,
@@ -305,6 +305,14 @@ def get_dP(V, dt): #gets change in position
     dP = V*dt
     return dP
 
+def mst_to_ut(hour: float): #converts ut time to mountain standard time (not daylight savings)
+    ut = (hour + 7)%24
+    mod = ut%12 #need to force into 12-hour intervals for uwyo sounding
+    if mod > 6: #round to nearest 12-hour interval
+        select = (ut - mod) + 12
+    else:
+        select = int(round(ut - mod))
+    return select
 
 """
 A note about build_wind_vector_uwyoming:
