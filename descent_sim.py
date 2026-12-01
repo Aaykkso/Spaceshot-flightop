@@ -640,6 +640,8 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             "\n"+
             "Flight properties used from properties.py:\n"+
             f"Apogee - {flight.apogee}m\n"+
+            f"Parachute deployment altitude - {flight.depalt}m\n"+
+            f"Deployment delay - {flight.depdelay}s\n"+
             "\n"+
             "Launch site (Spaceport America) properties used from properties.py:\n"+
             f"Elevation - {spaceport.elev}m\n"+
@@ -659,7 +661,7 @@ def main():
     print()
     monte_carlo(1, 0.1)
     auto_commit() #auto commit so we don't lose big sims
-    #change this comment to force manual commit. Manual commit on 11/29/26
+    #change this comment to force manual commit. Manual commit on 12/1/26
     status_update("Simulation complete!", newline=True)
 
     if debug:
