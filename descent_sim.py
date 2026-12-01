@@ -31,6 +31,12 @@ warnings.filterwarnings(
     category=RuntimeWarning,
     module=r"rocketpy\.mathutils(?:\..*)?",
 )
+warnings.filterwarnings(
+    "ignore",
+    message=r"invalid value encountered in divide",
+    category=RuntimeWarning,
+    module=r"rocketpy\.mathutils(?:\..*)?",
+)
 import pandas as pd
 import ussa1976
 import rocketpy
@@ -612,6 +618,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"Random date year range - from {randdate.year_lower} to {randdate.year_upper}\n"+
             f"Random date day range (day of year) - from {randdate.day_lower} to {randdate.day_upper}\n"+
             f"Override and use today's date - {randdate.is_today}\n"+
+            f"Simulated launch hour in MST - {randdate.hour}\n"+
             "\n"+
             f"Rocket properties used from properties.py:\n"+
             f"Dart dry mass - {dart.drymass}kg\n"+

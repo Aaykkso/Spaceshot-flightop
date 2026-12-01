@@ -1,6 +1,6 @@
 ---Simulation Info---
 
-Generated on 2026-12-01 16:58:12
+Generated on 2026-12-01 17:05:09
 Ran 1 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
@@ -11,6 +11,7 @@ Maximum altitude lookup - 150000m
 Random date year range - from 2016 to 2026
 Random date day range (day of year) - from 91 to 121
 Override and use today's date - False
+Simulated launch hour in MST - 12
 
 Rocket properties used from properties.py:
 Dart dry mass - 6.12kg
