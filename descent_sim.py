@@ -312,7 +312,7 @@ def mst_to_ut(hour: float): #converts ut time to mountain standard time (not day
         select = (ut - mod) + 12
     else:
         select = (ut - mod)
-    utout = int(round(select))
+    utout = int(round(select%24))
     return utout
 
 """
