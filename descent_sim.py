@@ -25,18 +25,6 @@ import scipy
 import inspect
 import matplotlib.pyplot as plt
 import numpy as np
-warnings.filterwarnings(
-    "ignore",
-    message=r"divide by zero encountered",
-    category=RuntimeWarning,
-    module=r"rocketpy\.mathutils(?:\..*)?",
-)
-warnings.filterwarnings(
-    "ignore",
-    message=r"invalid value encountered in divide",
-    category=RuntimeWarning,
-    module=r"rocketpy\.mathutils(?:\..*)?",
-)
 import pandas as pd
 import ussa1976
 import rocketpy
@@ -66,6 +54,19 @@ Some of these libraries don't get updated frequently along with python.
 To work around this, we have to set up a virtual environment (venv) that emulates python 3.13
 If you try to use a different interpreter, python won't be able to find the libraries. 
 """
+
+warnings.filterwarnings(
+    "ignore",
+    message=r"divide by zero encountered",
+    category=RuntimeWarning,
+    module=r"rocketpy\.mathutils(?:\..*)?",
+)
+warnings.filterwarnings(
+    "ignore",
+    message=r"invalid value encountered in divide",
+    category=RuntimeWarning,
+    module=r"rocketpy\.mathutils(?:\..*)?",
+)
 
 max_alt_lookup = lookup.altmax
 _z_lookup = np.arange(0, (max_alt_lookup+steps.ussa), steps.ussa) #Precompute density values so each simulation step can use interpolation.
@@ -150,6 +151,8 @@ def rand_wind_date(): #gets a random date unless user specifies ranges with day_
         year = rdm.randint(year_lower, year_upper)
         if year != today.year: 
             hwm_day = rdm.randint(day_lower, day_upper)
+            if mst_to_ut(randdate.hour) == 24:
+                hwm_day += 1 #if the closest sonde time is the next day, use the next day
         else: 
             hwm_day = rdm.randint(day_lower, min((today.timetuple().tm_yday), day_upper))
 
@@ -164,13 +167,16 @@ def rand_wind_date(): #gets a random date unless user specifies ranges with day_
         rockpy_day = today.day
         rockpy_month = today.month
 
+    hour = mst_to_ut(randdate.hour)%24
+
     global rand_date_dict
 
     rand_date_dict = {
         "hwm_day": hwm_day,
         "year": year,
         "rockpy_day": rockpy_day,
-        "rockpy_month": rockpy_month
+        "rockpy_month": rockpy_month,
+        "ut_hour": hour
     }
 
     if debug:
@@ -190,13 +196,13 @@ def set_wind_env():
             latitude=spaceport.lat,
             longitude=spaceport.long,
             elevation=spaceport.elev,
-            date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], 12) #still need to fix time
+            date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], rand_date_dict["ut_hour"]) #timezone is UTC by default
         )
 
         status_update("Scraping U Wyoming sounding database")
         env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
             type="wyoming_sounding",
-            file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%20{mst_to_ut(randdate.hour)}:00:00&id=72365" 
+            file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%20{rand_date_dict["ut_hour"]}:00:00&id=72365" 
             #For some reason, I couldn't access U Wyoming sounding over Purdue network, so I installed a VPN (I recommend Proton VPN since it's free and gets the job done). 
         )
 
@@ -228,7 +234,7 @@ def set_wind_env():
 
         year=rand_date_dict["year"],
         day=rand_date_dict["hwm_day"],
-        ut=mst_to_ut(randdate.hour), 
+        ut=rand_date_dict["ut_hour"], 
 
         glat=spaceport.lat,
         glon=spaceport.long,
@@ -318,7 +324,7 @@ def mst_to_ut(hour: float): #converts ut time to mountain standard time (not day
         select = (ut - mod) + 12
     else:
         select = (ut - mod)
-    utout = int(round(select%24))
+    utout = int(round(select))
     return utout
 
 """
