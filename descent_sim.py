@@ -145,16 +145,20 @@ def rand_wind_date(): #gets a random date unless user specifies ranges with day_
     year_upper = randdate.year_upper
     day_lower = randdate.day_lower
     day_upper = randdate.day_upper
+    hour_lower = randdate.hour_lower
+    hour_upper = randdate.hour_upper
 
     global today
     if not is_today:
         year = rdm.randint(year_lower, year_upper)
         if year != today.year: 
             hwm_day = rdm.randint(day_lower, day_upper)
-            if mst_to_ut(randdate.hour) == 24:
-                hwm_day += 1 #if the closest sonde time is the next day, use the next day
         else: 
-            hwm_day = rdm.randint(day_lower, min((today.timetuple().tm_yday), day_upper))
+            hwm_day = rdm.randint(day_lower, min((today.timetuple().tm_yday), day_upper)-2)
+
+        hour_init = rdm.randint(hour_lower*misc.hour_inc, hour_upper*misc.hour_inc)/misc.hour_inc #initial hour selection
+        if mst_to_ut(hour_init) == 24:
+            hwm_day += 1 #if the closest sonde time is the next day, use the next day
 
         start = datetime(year, 1, 1)
         delta = timedelta(days=hwm_day-1)
@@ -166,17 +170,16 @@ def rand_wind_date(): #gets a random date unless user specifies ranges with day_
         year = today.year
         rockpy_day = today.day
         rockpy_month = today.month
-
-    hour = mst_to_ut(randdate.hour)%24
+        hour_init = round(today.minute/4)/15
 
     global rand_date_dict
-
+    ut_hour = mst_to_ut(hour_init)%24
     rand_date_dict = {
         "hwm_day": hwm_day,
         "year": year,
         "rockpy_day": rockpy_day,
         "rockpy_month": rockpy_month,
-        "ut_hour": hour
+        "ut_hour": ut_hour
     }
 
     if debug:
@@ -623,8 +626,8 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"Maximum altitude lookup - {lookup.altmax}m\n"+
             f"Random date year range - from {randdate.year_lower} to {randdate.year_upper}\n"+
             f"Random date day range (day of year) - from {randdate.day_lower} to {randdate.day_upper}\n"+
+            f"Random date hour range (military time in MST) - from {randdate.hour_lower} tp {randdate.hour_upper}"
             f"Override and use today's date - {randdate.is_today}\n"+
-            f"Simulated launch hour in MST - {randdate.hour}\n"+
             "\n"+
             f"Rocket properties used from properties.py:\n"+
             f"Dart dry mass - {dart.drymass}kg\n"+

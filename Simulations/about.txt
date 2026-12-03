@@ -1,6 +1,6 @@
 ---Simulation Info---
 
-Generated on 2026-12-01 17:05:09
+Generated on 2026-12-03 00:27:12
 Ran 1 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
@@ -10,8 +10,7 @@ USSA1976 measurement step - 1m
 Maximum altitude lookup - 150000m
 Random date year range - from 2016 to 2026
 Random date day range (day of year) - from 91 to 121
-Override and use today's date - False
-Simulated launch hour in MST - 12
+Random date hour range (military time in MST) - from 8 tp 20Override and use today's date - False
 
 Rocket properties used from properties.py:
 Dart dry mass - 6.12kg
@@ -33,6 +32,8 @@ Okay the rest of this stuff I do know.
 
 Flight properties used from properties.py:
 Apogee - 123505.57m
+Parachute deployment altitude - 123505m
+Deployment delay - 0.5s
 
 Launch site (Spaceport America) properties used from properties.py:
 Elevation - 1402m

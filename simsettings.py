@@ -15,7 +15,9 @@ class randdate:
     year_upper = 2026
     day_lower = 91 #April 1
     day_upper = 121 #May 1
-    hour = 12 #hour of the day of launch in mst, 0-24
+    hour_lower = 8 #8AM MST
+    hour_upper = 20 #8PM MST
 
 class misc:
     timeinit = 1 #initial estimate of how long one sim takes in minutes
+    hour_inc = 4 #inverse of increment of hour sampling. E.g. 4 = every 15 min, 3 = every 20 min. Must be int.
