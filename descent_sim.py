@@ -157,23 +157,19 @@ def rand_wind_date(): #gets a random date unless user specifies ranges with day_
             hwm_day = rdm.randint(day_lower, min((today.timetuple().tm_yday), day_upper)-2)
 
         hour_init = rdm.randint(hour_lower*misc.hour_inc, hour_upper*misc.hour_inc)/misc.hour_inc #initial hour selection
-        if mst_to_ut(hour_init) == 24:
-            hwm_day += 1 #if the closest sonde time is the next day, use the next day
-
-        start = datetime(year, 1, 1)
-        delta = timedelta(days=hwm_day-1)
-        end = start + delta
-
-        rockpy_day, rockpy_month = end.day, end.month
     else:
         hwm_day = datetime.now().timetuple().tm_yday
         year = today.year
-        rockpy_day = today.day
-        rockpy_month = today.month
         hour_init = round(today.minute/4)/15
 
+    day_offset, ut_hour = select_utc_sounding_time(hour_init)
+    hwm_day += day_offset
+    sounding_date = datetime(year, 1, 1) + timedelta(days=hwm_day - 1)
+    year = sounding_date.year
+    hwm_day = sounding_date.timetuple().tm_yday
+    rockpy_day, rockpy_month = sounding_date.day, sounding_date.month
+
     global rand_date_dict
-    ut_hour = mst_to_ut(hour_init)%24
     rand_date_dict = {
         "hwm_day": hwm_day,
         "year": year,
@@ -320,15 +316,18 @@ def get_dP(V, dt): #gets change in position
     dP = V*dt
     return dP
 
-def mst_to_ut(hour: float): #converts ut time to mountain standard time (not daylight savings)
-    ut = (hour + 7)%24
-    mod = ut%12 #need to force into 12-hour intervals for uwyo sounding
-    if mod > 6: #round to nearest 12-hour interval
-        select = (ut - mod) + 12
+def select_utc_sounding_time(mst_hour: float) -> tuple[int, int]:
+    """Return the UTC day offset and nearest 00/12 UTC sounding hour."""
+    ut = mst_hour + 7
+    remainder = ut % 12
+    if remainder > 6:
+        selected = (ut - remainder) + 12
     else:
-        select = (ut - mod)
-    utout = int(round(select))
-    return utout
+        selected = ut - remainder
+
+    selected_utc = int(round(selected))
+    day_offset, ut_hour = divmod(selected_utc, 24)
+    return day_offset, ut_hour
 
 """
 A note about build_wind_vector_uwyoming:
@@ -545,10 +544,14 @@ def plot_summary():
     global summary_df
     x = summary_df["Touchdown X-coordinate (m)"]
     y = summary_df["Touchdown Y-coordinate (m)"]
+    max_axis = max(max(summary_df["Touchdown X-coordinate (m)"]), max(summary_df["Touchdown Y-coordinate (m)"]))
+    max_axis_round = (math.ceil(max_axis/1000))*1000
     plt.figure(figsize=(8, 8))
     plt.title("Dift Scatterplot - Point of Apogee at Origin")
     plt.xlabel("X-coordinate (m, positive in eastward direction)")
     plt.ylabel("Y-coordinate (m, positive in northward direction)")
+    plt.xlim(-max_axis_round, max_axis_round)
+    plt.ylim(-max_axis_round, max_axis_round)
     plt.grid()
     plt.scatter(x, y)
     plt.tight_layout()
@@ -571,6 +574,9 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     
     for old_summary in main_dir.glob("summary_stats_(generated_on):_*.csv"):
         old_summary.unlink()
+
+    for old_scatter in main_dir.glob("Drift_Scatterplot_(generated_on):_*.png"):
+        old_scatter.unlink()
 
     global debug
     debug = status_check #if this is turned on, every function prints status updates of what it does. 
@@ -684,7 +690,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(5, 0.1)
+    monte_carlo(3, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit. Manual commit on 12/1/26
     status_update("Simulation complete!", newline=True)
