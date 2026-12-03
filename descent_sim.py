@@ -535,12 +535,26 @@ def plot_descent(df): #needs work to be more comprehensive. I should probably ad
             plt.plot(x, df[key], label=key)
             plt.tight_layout()
             plt.subplots_adjust(left=0.4, bottom=0.4)
-            #I want to eventually make savefig save under simulations > Trial_no instead of under Kinematic Descent Plots
             plt.savefig(output_dir_main / output_dir_sub / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_{trial_no}:_{date_seed_str}.png", bbox_inches="tight")
             plt.close("all")
 
     if debug:
         status_update("plot_descent completed", newline=True)
+
+def plot_summary():
+    global summary_df
+    x = summary_df["Touchdown X-coordinate (m)"]
+    y = summary_df["Touchdown Y-coordinate (m)"]
+    plt.figure(figsize=(8, 8))
+    plt.title("Dift Scatterplot - Point of Apogee at Origin")
+    plt.xlabel("X-coordinate (m, positive in eastward direction)")
+    plt.ylabel("Y-coordinate (m, positive in northward direction)")
+    plt.grid()
+    plt.scatter(x, y)
+    plt.tight_layout()
+    plt.subplots_adjust(left=0.4, bottom=0.4)
+    plt.savefig(output_dir_main / f"Drift_Scatterplot_(generated_on):_{datetime.now().replace(microsecond=0)}.png", bbox_inches="tight")
+
 
 def monte_carlo(trials: int, dt: float, status_check=False):
     """
@@ -611,6 +625,8 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     status_update("Writing summary to CSV")
     summary_df.to_csv(Summary_Path, index=False)
 
+    plot_summary()
+
     status_update("Writing about.txt")
     with open("Simulations/about.txt", "w") as about: #write an about.txt file for the simulation. 
         about.write(
@@ -626,7 +642,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"Maximum altitude lookup - {lookup.altmax}m\n"+
             f"Random date year range - from {randdate.year_lower} to {randdate.year_upper}\n"+
             f"Random date day range (day of year) - from {randdate.day_lower} to {randdate.day_upper}\n"+
-            f"Random date hour range (military time in MST) - from {randdate.hour_lower} tp {randdate.hour_upper}"
+            f"Random date hour range (military time in MST) - from {randdate.hour_lower} tp {randdate.hour_upper}\n"+
             f"Override and use today's date - {randdate.is_today}\n"+
             "\n"+
             f"Rocket properties used from properties.py:\n"+
@@ -668,7 +684,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(1, 0.1)
+    monte_carlo(5, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit. Manual commit on 12/1/26
     status_update("Simulation complete!", newline=True)

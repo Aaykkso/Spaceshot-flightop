@@ -1,7 +1,7 @@
 ---Simulation Info---
 
-Generated on 2026-12-03 00:27:12
-Ran 1 trials with a timestep of 0.1 second(s)
+Generated on 2026-12-03 00:58:19
+Ran 5 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
 RocketPy Environment measurement step - 1m
@@ -10,7 +10,8 @@ USSA1976 measurement step - 1m
 Maximum altitude lookup - 150000m
 Random date year range - from 2016 to 2026
 Random date day range (day of year) - from 91 to 121
-Random date hour range (military time in MST) - from 8 tp 20Override and use today's date - False
+Random date hour range (military time in MST) - from 8 tp 20
+Override and use today's date - False
 
 Rocket properties used from properties.py:
 Dart dry mass - 6.12kg
