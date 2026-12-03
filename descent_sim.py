@@ -217,6 +217,7 @@ def set_wind_env():
         ):
             retry += 1
             if retry >= 3:
+                print()
                 print("Attempted to load a radiosonde 3 times and failed.")
                 print("Please inspect the network connection and radiosonde database.")
                 print("Closing program...")
@@ -386,7 +387,7 @@ def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is
 
     global summary_df
     global Summary_Path
-    Summary_Path = output_dir_main / f"summary_stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
+    Summary_Path = output_dir_main / output_dir_summary / f"Summary_Stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
     index = len(summary_df.index)
     if index != 0:
         summary_df.loc[index, "Trial No."] = int(summary_df.loc[(index-1), "Trial No."]) + 1 #ignore whatever error message this is
@@ -540,7 +541,7 @@ def plot_descent(df): #needs work to be more comprehensive. I should probably ad
     if debug:
         status_update("plot_descent completed", newline=True)
 
-def plot_summary():
+def plot_scatter():
     global summary_df
     x = summary_df["Touchdown X-coordinate (m)"]
     y = summary_df["Touchdown Y-coordinate (m)"]
@@ -558,8 +559,11 @@ def plot_summary():
     plt.annotate("Point of Apogee", (0, 0))
     plt.tight_layout()
     plt.subplots_adjust(left=0.4, bottom=0.4)
-    plt.savefig(output_dir_main / f"Drift_Scatterplot_(generated_on):_{datetime.now().replace(microsecond=0)}.png", bbox_inches="tight")
+    plt.savefig(output_dir_main / output_dir_summary / f"Drift_Scatterplot_(generated_on):_{datetime.now().replace(microsecond=0)}.png", bbox_inches="tight")
 
+def plot_hist():
+    #I want to eventually make summary histograms from summary stats.
+    pass
 
 def monte_carlo(trials: int, dt: float, status_check=False):
     """
@@ -573,8 +577,14 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             shutil.rmtree(old_folder)
         else:
             old_folder.unlink()
+
+    for old_sum_folder in main_dir.glob("Summary_(generated_on):_*"):
+        if old_sum_folder.is_dir() and not old_sum_folder.is_symlink():
+            shutil.rmtree(old_sum_folder)
+        else:
+            old_sum_folder.unlink()
     
-    for old_summary in main_dir.glob("summary_stats_(generated_on):_*.csv"):
+    for old_summary in main_dir.glob("Summary_Stats_(generated_on):_*.csv"):
         old_summary.unlink()
 
     for old_scatter in main_dir.glob("Drift_Scatterplot_(generated_on):_*.png"):
@@ -596,6 +606,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     print()
     global output_dir_main
     global output_dir_sub
+    global output_dir_summary
     global date_seed_str
     global trial_no
     initial_remaining_seconds = misc.timeinit * 60 * trials
@@ -606,6 +617,8 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     status_update("Starting first trial")
     output_dir_main = Path(__file__).resolve().parent / "Simulations"
     output_dir_main.mkdir(parents=True, exist_ok=True)
+    output_dir_summary = output_dir_main / f"Summary_(generated_on):_{datetime.now().replace(microsecond=0)}"
+    output_dir_summary.mkdir(parents=True, exist_ok=True)
     elapsed_trial_seconds = 0.0
     for trial_no in range(1, trials+1):
         trialstart = time.perf_counter()
@@ -633,7 +646,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     status_update("Writing summary to CSV")
     summary_df.to_csv(Summary_Path, index=False)
 
-    plot_summary()
+    plot_scatter()
 
     status_update("Writing about.txt")
     with open("Simulations/about.txt", "w") as about: #write an about.txt file for the simulation. 
@@ -681,7 +694,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"Lattitude - {spaceport.lat}°N\n"+
             f"Longtitude - {spaceport.long}°W\n"+
             "\n"*3+
-            "A summary of all simulations can be found in \"summary_stats_(generated_on):_(date).csv\"\n"+
+            "A summary of all simulations can be found in \"Summary_Stats_(generated_on):_(date).csv\"\n"+
             "Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the \"Trial_(#)\" folder."
         )
 

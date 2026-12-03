@@ -1,6 +1,6 @@
 ---Simulation Info---
 
-Generated on 2026-12-03 01:38:54
+Generated on 2026-12-03 02:05:09
 Ran 1 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
@@ -43,5 +43,5 @@ Longtitude - -106.97166278°W
 
 
 
-A summary of all simulations can be found in "summary_stats_(generated_on):_(date).csv"
+A summary of all simulations can be found in "Summary_Stats_(generated_on):_(date).csv"
 Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the "Trial_(#)" folder.
