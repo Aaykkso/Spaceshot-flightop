@@ -217,9 +217,9 @@ def set_wind_env():
         ):
             retry += 1
             if retry >= 3:
-                status_update("Attempted to load a radiosonde 3 times and failed.", newline=True)
-                status_update("Please inspect the network connection and radiosonde database.", newline=True)
-                status_update("Closing program...", newline=True)
+                print("Attempted to load a radiosonde 3 times and failed.")
+                print("Please inspect the network connection and radiosonde database.")
+                print("Closing program...")
                 sys.exit()
             else:
                 continue
@@ -547,13 +547,15 @@ def plot_summary():
     max_axis = max(max(summary_df["Touchdown X-coordinate (m)"]), max(summary_df["Touchdown Y-coordinate (m)"]))
     max_axis_round = (math.ceil(max_axis/1000))*1000
     plt.figure(figsize=(8, 8))
-    plt.title("Dift Scatterplot - Point of Apogee at Origin")
-    plt.xlabel("X-coordinate (m, positive in eastward direction)")
-    plt.ylabel("Y-coordinate (m, positive in northward direction)")
+    plt.title("Dift Scatterplot")
+    plt.xlabel("<--West     X-coordinate (m)     East-->")
+    plt.ylabel("<--South     Y-coordinate (m)     North-->")
     plt.xlim(-max_axis_round, max_axis_round)
     plt.ylim(-max_axis_round, max_axis_round)
     plt.grid()
     plt.scatter(x, y)
+    plt.scatter(0, 0, color="r", marker="*")
+    plt.annotate("Point of Apogee", (0, 0))
     plt.tight_layout()
     plt.subplots_adjust(left=0.4, bottom=0.4)
     plt.savefig(output_dir_main / f"Drift_Scatterplot_(generated_on):_{datetime.now().replace(microsecond=0)}.png", bbox_inches="tight")
@@ -690,7 +692,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
 def main():
     print()
-    monte_carlo(3, 0.1)
+    monte_carlo(1, 0.1)
     auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit. Manual commit on 12/1/26
     status_update("Simulation complete!", newline=True)
