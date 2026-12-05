@@ -2,6 +2,8 @@
 
 """Custom modules"""
 import main.formats as formats
+import main.process as process
+from main.process import savework
 from main.properties import spaceport
 from main.simsettings import steps, lookup, randdate, misc
 from main.process import terminal
@@ -131,6 +133,8 @@ class wind:
                     print()
                     print("Attempted to load a radiosonde 3 times and failed.")
                     print("Please inspect the network connection and radiosonde database.")
+                    print("Commiting existing progress...")
+                    savework.auto_commit()
                     print("Closing program...")
                     sys.exit()
                 else:
