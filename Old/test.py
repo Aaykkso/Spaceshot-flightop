@@ -2,15 +2,18 @@
 Test code to debug here
 """
 
-def mst_to_ut(hour: float): #converts ut time to mountain standard time (not daylight savings)
-    ut = (hour + 7)%24
-    mod = ut%12 #need to force into 12-hour intervals for uwyo sounding
-    if mod > 6: #round to nearest 12-hour interval
-        select = (ut - mod) + 12
+def select_utc_sounding_time(mst_hour: float) -> tuple[int, int]:
+    """Return the UTC day offset and nearest 00/12 UTC sounding hour."""
+    ut = mst_hour + 7
+    remainder = ut % 12
+    if remainder > 6:
+        selected = (ut - remainder) + 12
     else:
-        select = (ut - mod)
-    utout = int(round(select%24))
-    return utout
+        selected = ut - remainder
+
+    selected_utc = int(round(selected))
+    day_offset, ut_hour = divmod(selected_utc, 24)
+    return day_offset, ut_hour
 
 for num in range(0, 24):
-    print(mst_to_ut(num))
+    print(select_utc_sounding_time(num))

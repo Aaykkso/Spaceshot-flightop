@@ -34,10 +34,10 @@ import datetime
 from datetime import datetime, timedelta
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
-import properties
-from properties import dart, flight, parachute, spaceport
-import simsettings
-from simsettings import steps, lookup, randdate, misc
+import main.properties as properties
+from main.properties import dart, flight, parachute, spaceport
+import main.simsettings as simsettings
+from main.simsettings import steps, lookup, randdate, misc
 import subprocess
 status_update("Libraries imported successfully")
 
