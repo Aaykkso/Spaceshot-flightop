@@ -10,6 +10,6 @@ all other settings can be found under simsettings.py with dart properties under 
 """
 
 main.main(
-    trials = 150,
+    trials = 1,
     dt = 0.1
 )

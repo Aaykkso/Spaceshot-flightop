@@ -62,7 +62,7 @@ def descent_sim(dt: float, toggle_wind_bool=True):
 
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
         #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
-        Wind_vectors = wind.build_wind_vector()
+        Wind_vectors = wind.build_wind_vector(dt=dt)
     else:
         Wind_vectors = pd.DataFrame(np.zeros((atm.max_alt_lookup, 3)))
         Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})
@@ -164,6 +164,9 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     output_dir_summary.mkdir(parents=True, exist_ok=True)
     paths.output_dir_main = output_dir_main
     paths.output_dir_summary = output_dir_summary
+    analysis.Summary_Path = output_dir_summary / (
+        f"Summary_Stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv"
+    ).replace(" ", "_")
     elapsed_trial_seconds = 0.0
     for trial_no in range(1, trials+1):
         trialstart = time.perf_counter()

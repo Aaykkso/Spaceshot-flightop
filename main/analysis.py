@@ -36,8 +36,6 @@ class summary:
     def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
         terminal.status_update("Generating summary stats", prefix=formats.main_str)
 
-        global Summary_Path
-        Summary_Path = paths.output_dir_summary / f"Summary_Stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
         index = len(summary_df.index)
         if index != 0:
             summary_df.loc[index, "Trial No."] = int(summary_df.loc[(index-1), "Trial No."]) + 1 #ignore whatever error message this is
@@ -69,14 +67,29 @@ class summary:
             terminal.status_update("summary_stats completed", newline=True, prefix=formats.main_str)
 
     @staticmethod
-    def write_about(trials, dt, run_error: bool = False):
+    def write_about(trials=None, dt=None, run_error: bool = False):
+        if run_error:
+            completed_trials = len(summary_df) if trials is None else trials
+            trial_info = (
+                f"Completed {completed_trials} trial(s) before the import error; "
+                "any in-progress trial was not included"
+            )
+            if dt is None:
+                trial_info += "; timestep unavailable"
+            else:
+                trial_info += f" with a timestep of {dt} second(s)"
+        else:
+            if trials is None or dt is None:
+                raise ValueError("trials and dt are required for a completed run.")
+            trial_info = f"Ran {trials} trials with a timestep of {dt} second(s)"
+
         terminal.status_update("Writing about.txt", prefix=formats.main_str)
         with open(paths.output_dir_main / "about.txt", "w") as about: #write an about.txt file for the simulation.
             about.write(
                 "---Simulation Info---\n"+
                 "\n"+
                 f"Generated on {datetime.now().replace(microsecond=0)}\n"+
-                f"Ran {trials} trials with a timestep of {dt} second(s)\n"+
+                f"{trial_info}\n"+
                 "\n"+
                 "Settings used from simsettings.py:\n"+
                 f"RocketPy Environment measurement step - {steps.rp_env}m\n"+

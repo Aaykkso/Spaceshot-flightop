@@ -3,9 +3,7 @@
 """Custom modules"""
 import main.formats as formats
 import main.process as process
-import main.analysis as analysis
 import main.simsettings as simsettings
-from main.analysis import wmean, summary, plots
 from main.process import savework
 from main.properties import spaceport
 from main.simsettings import steps, lookup, randdate, misc
@@ -17,6 +15,7 @@ import sys
 import numpy as np
 import pandas as pd
 import ussa1976
+from requests.exceptions import RequestException
 from rocketpy import Environment
 from pyhwm2014 import HWM14
 import datetime
@@ -97,7 +96,7 @@ class wind:
         if terminal.debug:
             terminal.status_update("rand_wind_date completed", newline=True, prefix=formats.main_str)
 
-    def set_wind_env():
+    def set_wind_env(dt=None):
         terminal.status_update("Setting wind environments", prefix=formats.main_str)
 
         global hwm
@@ -128,18 +127,19 @@ class wind:
                 u_wyo()
                 retry = 0
                 break
-            except(
-                ImportError
-            ):
+            except (ImportError, RequestException):
                 retry += 1
                 if retry >= misc.uwyo_retry_lim:
+                    import main.analysis as analysis #import statement goes here to avoid circular import
+                    from main.analysis import wmean, summary, plots
                     print()
                     print(f"Attempted to load a radiosonde {misc.uwyo_retry_lim} times and failed.")
                     print("Please inspect the network connection and radiosonde database.")
                     print("Analyzing and saving existing progress...")
                     analysis.summary_df.to_csv(analysis.Summary_Path, index=False) #if an import error persists, save existing work. 
-                    plots.plot_scatter()
-                    summary.write_about(run_error=True)
+                    if not analysis.summary_df.empty:
+                        plots.plot_scatter()
+                    summary.write_about(dt=dt, run_error=True)
                     savework.auto_commit()
                     print("Closing program...")
                     sys.exit()
@@ -167,7 +167,7 @@ class wind:
 
         hwm_altitudes_km = np.arange(
         0,
-        150 + steps.hwm,
+        (lookup.altmax/1000) + steps.hwm,
         steps.hwm
         )
 
@@ -193,12 +193,12 @@ class wind:
         if terminal.debug:
             terminal.status_update("set_wind_env completed", newline=True, prefix=formats.main_str)
 
-    def build_wind_vector():
+    def build_wind_vector(dt=None):
         """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
 
         terminal.status_update("Building wind vectors", prefix=formats.main_str)
 
-        wind.set_wind_env()
+        wind.set_wind_env(dt=dt)
         minalt = spaceport.elev
         maxalt = max_alt_uwyo
         df = pd.DataFrame({"Altitude (m)": atm._z_lookup})
