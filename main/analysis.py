@@ -69,7 +69,7 @@ class summary:
             terminal.status_update("summary_stats completed", newline=True, prefix=formats.main_str)
 
     @staticmethod
-    def write_about(trials, dt):
+    def write_about(trials, dt, run_error: bool = False):
         terminal.status_update("Writing about.txt", prefix=formats.main_str)
         with open(paths.output_dir_main / "about.txt", "w") as about: #write an about.txt file for the simulation.
             about.write(
@@ -116,6 +116,7 @@ class summary:
                 f"Lattitude - {spaceport.lat}°N\n"+
                 f"Longtitude - {spaceport.long}°W\n"+
                 "\n"*3+
+                f"Encountered runitme import error during simulation: {run_error}\n"+
                 "A summary of all simulations can be found in \"Summary_Stats_(generated_on):_(date).csv\"\n"+
                 "Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the \"Trial_(#)\" folder."
             )

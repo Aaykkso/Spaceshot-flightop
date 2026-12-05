@@ -21,3 +21,4 @@ class misc:
     timeinit = 1 #initial estimate of how long one sim takes in minutes
     hour_inc = 4 #inverse of increment of hour sampling. E.g. 4 = every 15 min, 3 = every 20 min. Must be int.
     toggle_wind_bool = True #turn wind on or off
+    uwyo_retry_lim = 5

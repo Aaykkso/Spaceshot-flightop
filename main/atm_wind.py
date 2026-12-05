@@ -3,6 +3,9 @@
 """Custom modules"""
 import main.formats as formats
 import main.process as process
+import main.analysis as analysis
+import main.simsettings as simsettings
+from main.analysis import wmean, summary, plots
 from main.process import savework
 from main.properties import spaceport
 from main.simsettings import steps, lookup, randdate, misc
@@ -119,7 +122,7 @@ class wind:
             )
 
         retry = 0 #retry counter for how many times the wind builder attempts to load a new radiosonde. 
-        while retry < 3: #try setting the environment. If a sounding for a particular date isn't available, try again until it works.
+        while retry < misc.uwyo_retry_lim: #try setting the environment. If a sounding for a particular date isn't available, try again until it works.
             try:  
                 wind.rand_wind_date()
                 u_wyo()
@@ -129,11 +132,14 @@ class wind:
                 ImportError
             ):
                 retry += 1
-                if retry >= 3:
+                if retry >= misc.uwyo_retry_lim:
                     print()
-                    print("Attempted to load a radiosonde 3 times and failed.")
+                    print(f"Attempted to load a radiosonde {misc.uwyo_retry_lim} times and failed.")
                     print("Please inspect the network connection and radiosonde database.")
-                    print("Commiting existing progress...")
+                    print("Analyzing and saving existing progress...")
+                    analysis.summary_df.to_csv(analysis.Summary_Path, index=False) #if an import error persists, save existing work. 
+                    plots.plot_scatter()
+                    summary.write_about(run_error=True)
                     savework.auto_commit()
                     print("Closing program...")
                     sys.exit()
