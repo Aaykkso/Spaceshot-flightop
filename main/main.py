@@ -1,46 +1,27 @@
 """main, uses all the separate python modules."""
 
-from main.process import terminal, savework, paths
+from main.process import terminal
 terminal.status_update("Importing libraries...")
 
 """Custom modules"""
-import main.properties as properties
 from main.properties import dart, flight, parachute, spaceport
-import main.simsettings as simsettings
-from main.simsettings import steps, lookup, randdate, misc
-import main.process as process
-import main.formats as formats
+from main.simsettings import misc
 from main.formats import dicts
 import main.atm_wind as atm_wind
 from main.atm_wind import atm, wind
 from main.physics import phys
 import main.analysis as analysis
-from analysis import summary, plots
-import main.descent_sim as descent_sim_module
+from analysis import summary
 
 """Public libraries"""
 import math
-import random as rdm
-import sys
 import shutil
 import time
-import warnings
-import pathlib
 from pathlib import Path
-import scipy
-import inspect
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import ussa1976
-import rocketpy
-from rocketpy import Environment, Rocket, Flight, Parachute
-from pyhwm2014 import HWM14
 import datetime
-from datetime import datetime, timedelta
-from scipy.integrate import quad
-from scipy.interpolate import interp1d
-import subprocess
+from datetime import datetime
 
 terminal.status_update("Libraries imported succesfully")
 print()
@@ -85,7 +66,7 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     while alt > spaceport.elev:
         # Record the current state before advancing to the next timestep.
         #empty strings are a work in progress.
-        rho = descent_sim_module.get_Density(alt)
+        rho = atm.get_Density(alt)
         # Wind values are looked up at the nearest whole-meter altitude.
         if alt < flight.depalt and not dep_complete: #I tried this and wind air resistance reaches nearly 10,000 N at deployment. That doesn't feel right.
             dep_time += dt

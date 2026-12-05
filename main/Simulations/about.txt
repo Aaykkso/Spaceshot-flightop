@@ -1,6 +1,6 @@
 ---Simulation Info---
 
-Generated on 2026-12-05 04:08:07
+Generated on 2026-12-05 04:18:10
 Ran 1 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:

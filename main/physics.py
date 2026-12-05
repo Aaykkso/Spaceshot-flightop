@@ -1,5 +1,5 @@
-import math
 """Physics functions stored here"""
+import math
 
 class phys:
     def get_Gravity(alt): #this formula a lil sus

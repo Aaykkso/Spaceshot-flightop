@@ -1,30 +1,9 @@
 """Store general debugging, plotting, saving, and printing processes here"""
 
-import math
-import random as rdm
-import sys
-import shutil
-import time
 import warnings
-import pathlib
 from pathlib import Path
-import scipy
-import inspect
-import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
-import ussa1976
-import rocketpy
-from rocketpy import Environment, Rocket, Flight, Parachute
-from pyhwm2014 import HWM14
 import datetime
-from datetime import datetime, timedelta
-from scipy.integrate import quad
-from scipy.interpolate import interp1d
-import main.properties as properties
-from main.properties import dart, flight, parachute, spaceport
-import main.simsettings as simsettings
-from main.simsettings import steps, lookup, randdate, misc
+from datetime import datetime
 import subprocess
 
 class terminal:

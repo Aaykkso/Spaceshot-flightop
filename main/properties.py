@@ -1,6 +1,4 @@
-"""
-Store all the physical properties of the rocket or dart here. 
-"""
+"""Store all the physical properties of the rocket or dart here"""
 
 import numpy as np
 

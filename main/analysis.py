@@ -1,38 +1,17 @@
 """Store data analysis functions here"""
 
 import math
-import random as rdm
-import sys
-import shutil
-import time
-import warnings
-import pathlib
-from pathlib import Path
-import scipy
-import inspect
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import ussa1976
-import rocketpy
-from rocketpy import Environment, Rocket, Flight, Parachute
-from pyhwm2014 import HWM14
 import datetime
-from datetime import datetime, timedelta
-from scipy.integrate import quad
-from scipy.interpolate import interp1d
-import main.properties as properties
-from main.properties import dart, flight, parachute, spaceport
-import main.simsettings as simsettings
-from main.simsettings import steps, lookup, randdate, misc
-import main.process as process
-from main.process import terminal, savework, paths
-import main.formats as formats
+from datetime import datetime
+from main.properties import dart, flight, spaceport
+from main.simsettings import steps, lookup, randdate
+from main.process import terminal, paths
 from main.formats import dicts
-import main.atm_wind as atm_wind
 from atm_wind import atm, wind
-import main.descent_sim as descent_sim
-import subprocess
+import main.main as main
 
 class summary:
     summary_df = pd.DataFrame(dicts.summary_format)
@@ -91,7 +70,7 @@ class summary:
                 "---Simulation Info---\n"+
                 "\n"+
                 f"Generated on {datetime.now().replace(microsecond=0)}\n"+
-                f"Ran {descent_sim.trials} trials with a timestep of {descent_sim.dt} second(s)\n"+
+                f"Ran {main.trials} trials with a timestep of {main.dt} second(s)\n"+
                 "\n"+
                 "Settings used from simsettings.py:\n"+
                 f"RocketPy Environment measurement step - {steps.rp_env}m\n"+
@@ -152,7 +131,7 @@ class plots:
                 plt.plot(x, df[key], label=key)
                 plt.tight_layout()
                 plt.subplots_adjust(left=0.4, bottom=0.4)
-                plt.savefig(paths.output_dir_main / descent_sim.output_dir_sub / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_{descent_sim.trial_no}:_{descent_sim.date_seed_str}.png", bbox_inches="tight")
+                plt.savefig(paths.output_dir_main / main.output_dir_sub / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_{descent_sim.trial_no}:_{descent_sim.date_seed_str}.png", bbox_inches="tight")
                 plt.close("all")
 
         if terminal.debug:

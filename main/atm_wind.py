@@ -1,33 +1,18 @@
 """Store atmosphere and wind environment functions here"""
 
-import math
 import random as rdm
 import sys
-import shutil
-import time
-import warnings
-import pathlib
-from pathlib import Path
-import scipy
-import inspect
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import ussa1976
-import rocketpy
-from rocketpy import Environment, Rocket, Flight, Parachute
+from rocketpy import Environment
 from pyhwm2014 import HWM14
 import datetime
 from datetime import datetime, timedelta
-from scipy.integrate import quad
 from scipy.interpolate import interp1d
-import main.properties as properties
-from main.properties import dart, flight, parachute, spaceport
-import main.simsettings as simsettings
+from main.properties import spaceport
 from main.simsettings import steps, lookup, randdate, misc
-import main.process as process
-from main.process import terminal, savework
-import subprocess
+from main.process import terminal
 
 today = datetime.now()
 
@@ -37,6 +22,10 @@ class atm:
     _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
     _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
+    def get_Density(alt):
+        """Returns air density at a given altitude using the pre-computed interpolator."""
+        rho = float(atm._rho_interp(alt))
+        return rho
 
 class wind:
     def select_utc_sounding_time(mst_hour: float) -> tuple[int, int]:
