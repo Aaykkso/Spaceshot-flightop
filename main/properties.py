@@ -45,7 +45,7 @@ class dart:
 
 class flight:
     apogee = 123505.57 #RAS Aero apogee in m
-    depalt = 123505 #filler alt for deployment event (m)
+    depalt = 24384 #alt for deployment event (m), aka 80k feet
     depdelay = 0.5 #parachute delay in s
 
 class parachute:

@@ -1,7 +1,7 @@
 ---Simulation Info---
 
-Generated on 2026-12-05 05:46:28
-Ran 1 trials with a timestep of 0.1 second(s)
+Generated on 2026-12-05 05:56:31
+Ran 10 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
 RocketPy Environment measurement step - 1m
@@ -33,7 +33,7 @@ Okay the rest of this stuff I do know.
 
 Flight properties used from properties.py:
 Apogee - 123505.57m
-Parachute deployment altitude - 123505m
+Parachute deployment altitude - 24384m
 Deployment delay - 0.5s
 
 Launch site (Spaceport America) properties used from properties.py:
