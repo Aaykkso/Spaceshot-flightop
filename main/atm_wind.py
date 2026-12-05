@@ -29,19 +29,14 @@ import main.process as process
 from main.process import terminal, savework
 import subprocess
 
-max_alt_lookup = lookup.altmax
-_z_lookup = np.arange(0, (max_alt_lookup+steps.ussa), steps.ussa) #Precompute density values so each simulation step can use interpolation.
-_ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
-_rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 today = datetime.now()
 
-wind_vector_format = { #dataframe for wind vector
-    "Altitude (m)": [],
-    "V_x (m/s)": [],
-    "V_y (m/s)": []
-}
+class atm:
+    max_alt_lookup = lookup.altmax
+    _z_lookup = np.arange(0, (max_alt_lookup+steps.ussa), steps.ussa) #Precompute density values so each simulation step can use interpolation.
+    _ussa_lookup_df = ussa1976.compute(_z_lookup).to_dataframe().reset_index()
+    _rho_interp = interp1d(_ussa_lookup_df['z'], _ussa_lookup_df['rho'], kind='linear', fill_value="extrapolate")
 
-wind_global = pd.DataFrame({}) #used for summary stats
 
 class wind:
     def select_utc_sounding_time(mst_hour: float) -> tuple[int, int]:
@@ -222,3 +217,10 @@ class wind:
             terminal.status_update("build_wind_vector completed", newline=True)
 
         return df
+
+    if misc.toggle_wind_bool: #allows us to turn on/off the wind vector thing
+        #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
+        Wind_vectors = build_wind_vector() 
+    else:
+        Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
+        Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})

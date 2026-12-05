@@ -2,6 +2,8 @@
 Store all the physical properties of the rocket or dart here. 
 """
 
+import numpy as np
+
 class dart:   
     drymass = 6.12 #dry mass of dart in kg
 
@@ -17,6 +19,31 @@ class dart:
     nose_length = 16
     tube_length = 32.16
     fin_area = 4.8
+
+    def Cd_lateral(diameter, length, nose_length, tube_length, fin_area):
+        IN = dart.IN
+        D = diameter * IN
+        L_nose = nose_length * IN
+        L_tube = tube_length * IN
+        A_fin = fin_area * IN**2
+
+        A_tube = L_tube * D
+        LD = tube_length / diameter
+        kappa = np.interp(LD, [1,2,5,10,20,40,100],[0.63,0.68,0.74,0.82,0.91,0.98,1]) #what is this?
+
+        Cd_tube = 1.2 * kappa
+
+        A_nose = (2/3) * L_nose * D
+        Cd_nose = dart.Cd_nose
+
+        A_fins = 2 * A_fin
+        Cd_fins = dart.Cd_fins
+
+        A_lat = A_tube + A_nose + A_fins
+        CdA = Cd_tube *A_tube + Cd_nose * A_nose + Cd_fins *A_fins
+        C_d_lat = CdA / A_lat
+
+        return C_d_lat, A_lat
 
 class flight:
     apogee = 123505.57 #RAS Aero apogee in m
@@ -58,7 +85,6 @@ class parachute:
             started = False
         return Cd_m, A_m, started, complete
         
-
 class spaceport:
     elev = 1402 #elevation of spaceport america, in m
     lat = 32.9861293888 #lattitude of spaceport america

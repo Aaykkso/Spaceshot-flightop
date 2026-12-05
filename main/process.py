@@ -74,4 +74,7 @@ class savework:
             terminal.status_update("auto_commit completed", newline=True)
 
 class paths:
-    
+    output_dir_main = Path(__file__).resolve().parent / "Simulations"
+    output_dir_main.mkdir(parents=True, exist_ok=True)
+    output_dir_summary = output_dir_main / f"Summary_(generated_on):_{datetime.now().replace(microsecond=0)}"
+    output_dir_summary.mkdir(parents=True, exist_ok=True)

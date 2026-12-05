@@ -649,7 +649,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     plot_scatter()
 
     status_update("Writing about.txt")
-    with open("Simulations/about.txt", "w") as about: #write an about.txt file for the simulation. 
+    with open(output_dir_main / "about.txt", "w") as about: #write an about.txt file for the simulation.
         about.write(
             "---Simulation Info---\n"+
             "\n"+
