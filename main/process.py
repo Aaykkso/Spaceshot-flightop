@@ -7,11 +7,10 @@ from datetime import datetime
 import subprocess
 
 class terminal:
-    main_str = ""
     debug = False
 
-    def status_update(message: str, newline: bool = False):
-        status = f"{terminal.main_str} | {message}" if terminal.main_str else message
+    def status_update(message: str, newline: bool = False, prefix: str = ""):
+        status = f"{prefix} | {message}" if prefix else message
         if newline:
             print(f"\r\033[2K{status}", flush=True)
         else:

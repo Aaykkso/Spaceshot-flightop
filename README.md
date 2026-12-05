@@ -1,17 +1,17 @@
 # Spaceshot-flightop
 
-## Running the descent simulation
+## Running the simulation
 
 Run the simulation from the repository root as a module so Python can resolve
 the `main` package imports:
 
 ```bash
-python -m main.descent_sim
+python -m main.main
 ```
 
-In VS Code, select **Python: Descent simulation** from the Run and Debug
-configurations. Do not run `main/descent_sim.py` directly; direct file
-execution does not put the repository root on Python's import path.
+In VS Code, select **Python: Main simulation** from the Run and Debug
+configurations. Do not run `main/main.py` directly; direct file execution
+does not put the repository root on Python's import path.
 
 for ussa_only.py:
 11/2/26:

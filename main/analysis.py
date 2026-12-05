@@ -1,21 +1,24 @@
 """Store data analysis functions here"""
 
+"""Custom modules"""
+from main.properties import dart, flight, spaceport
+from main.simsettings import steps, lookup, randdate
+from main.process import terminal, paths
+from main.formats import dicts
+import main.atm_wind as atm_wind
+from main.atm_wind import atm, wind
+
+"""Public libraries"""
 import math
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import datetime
 from datetime import datetime
-from main.properties import dart, flight, spaceport
-from main.simsettings import steps, lookup, randdate
-from main.process import terminal, paths
-from main.formats import dicts
-from atm_wind import atm, wind
-import main.main as main
 
-class summary:
-    summary_df = pd.DataFrame(dicts.summary_format)
+summary_df = pd.DataFrame(dicts.summary_format)
 
+class wmean:
     def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weighted according to air density)
         terminal.status_update("Calculating weighted mean wind magnitude")
 
@@ -28,49 +31,51 @@ class summary:
         return wmean
         #I apologize for how long this line is
 
+class summary:
     def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
         terminal.status_update("Generating summary stats")
 
         global Summary_Path
-        Summary_Path = paths.output_dir_main / paths.output_dir_summary / f"Summary_Stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
-        index = len(summary.summary_df.index)
+        Summary_Path = paths.output_dir_summary / f"Summary_Stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
+        index = len(summary_df.index)
         if index != 0:
-            summary.summary_df.loc[index, "Trial No."] = int(summary.summary_df.loc[(index-1), "Trial No."]) + 1 #ignore whatever error message this is
+            summary_df.loc[index, "Trial No."] = int(summary_df.loc[(index-1), "Trial No."]) + 1 #ignore whatever error message this is
         else:
-            summary.summary_df.loc[index, "Trial No."] = 1
+            summary_df.loc[index, "Trial No."] = 1
 
         last = len(df)-1
 
         x_coord = df.loc[last, "X-position (m)"]
         y_coord = df.loc[last, "Y-position (m)"]
         
-        summary.summary_df.loc[index, "Touchdown X-coordinate (m)"] = x_coord
-        summary.summary_df.loc[index, "Touchdown Y-coordinate (m)"] = y_coord
-        summary.summary_df.loc[index, "Drift Radius (m)"] = math.sqrt((x_coord**2)+(y_coord**2))
-        summary.summary_df.loc[index, "Air Time (s)"] = df.loc[last, "Time (s)"]
+        summary_df.loc[index, "Touchdown X-coordinate (m)"] = x_coord
+        summary_df.loc[index, "Touchdown Y-coordinate (m)"] = y_coord
+        summary_df.loc[index, "Drift Radius (m)"] = math.sqrt((x_coord**2)+(y_coord**2))
+        summary_df.loc[index, "Air Time (s)"] = df.loc[last, "Time (s)"]
 
         x_ground_wind = wind.Wind_vectors.loc[spaceport.elev, "V_x (m/s)"]
         y_ground_wind = wind.Wind_vectors.loc[spaceport.elev, "V_y (m/s)"]
 
-        summary.summary_df.loc[index, "Ground Wind Speed (m/s)"] = math.sqrt((x_ground_wind**2)+(y_ground_wind**2))
-        summary.summary_df.loc[index, "Ground Wind Heading (°CWN)"] = math.degrees(math.atan2(x_ground_wind, y_ground_wind)) % 360
+        summary_df.loc[index, "Ground Wind Speed (m/s)"] = math.sqrt((x_ground_wind**2)+(y_ground_wind**2))
+        summary_df.loc[index, "Ground Wind Heading (°CWN)"] = math.degrees(math.atan2(x_ground_wind, y_ground_wind)) % 360
 
-        summary.summary_df.loc[index, "Weighted Mean Wind Magnitude (m/s)"] = summary.get_wmean_wind()
+        summary_df.loc[index, "Weighted Mean Wind Magnitude (m/s)"] = wmean.get_wmean_wind()
 
-        summary.summary_df.loc[index, "Simulated Date Seed"] = f"{wind.rand_date_dict["rockpy_month"]}-{wind.rand_date_dict["rockpy_day"]}-{wind.rand_date_dict["year"]}"
+        summary_df.loc[index, "Simulated Date Seed"] = f"{atm_wind.rand_date_dict["rockpy_month"]}-{atm_wind.rand_date_dict["rockpy_day"]}-{atm_wind.rand_date_dict["year"]}"
         #updates global summary_df so no return statement necessary
 
         if terminal.debug:
             terminal.status_update("summary_stats completed", newline=True)
 
-    def write_about():
+    @staticmethod
+    def write_about(trials, dt):
         terminal.status_update("Writing about.txt")
         with open(paths.output_dir_main / "about.txt", "w") as about: #write an about.txt file for the simulation.
             about.write(
                 "---Simulation Info---\n"+
                 "\n"+
                 f"Generated on {datetime.now().replace(microsecond=0)}\n"+
-                f"Ran {main.trials} trials with a timestep of {main.dt} second(s)\n"+
+                f"Ran {trials} trials with a timestep of {dt} second(s)\n"+
                 "\n"+
                 "Settings used from simsettings.py:\n"+
                 f"RocketPy Environment measurement step - {steps.rp_env}m\n"+
@@ -115,7 +120,8 @@ class summary:
             )
 
 class plots:
-    def plot_descent(df): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time. 
+    @staticmethod
+    def plot_descent(df, output_dir_sub, trial_no, date_seed_str): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time.
         """Save a time-series plot for each recorded simulation quantity."""
 
         terminal.status_update("Plotting descent")
@@ -131,16 +137,16 @@ class plots:
                 plt.plot(x, df[key], label=key)
                 plt.tight_layout()
                 plt.subplots_adjust(left=0.4, bottom=0.4)
-                plt.savefig(paths.output_dir_main / main.output_dir_sub / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_{descent_sim.trial_no}:_{descent_sim.date_seed_str}.png", bbox_inches="tight")
+                plt.savefig(output_dir_sub / f"{str(key).replace(" ", "_").replace("/", "_per_")}_vs_Time_{trial_no}:_{date_seed_str}.png", bbox_inches="tight")
                 plt.close("all")
 
         if terminal.debug:
             terminal.status_update("plot_descent completed", newline=True)
 
     def plot_scatter():
-        x = summary.summary_df["Touchdown X-coordinate (m)"]
-        y = summary.summary_df["Touchdown Y-coordinate (m)"]
-        max_axis = max(max(summary.summary_df["Touchdown X-coordinate (m)"]), max(summary.summary_df["Touchdown Y-coordinate (m)"]))
+        x = summary_df["Touchdown X-coordinate (m)"]
+        y = summary_df["Touchdown Y-coordinate (m)"]
+        max_axis = max(max(summary_df["Touchdown X-coordinate (m)"]), max(summary_df["Touchdown Y-coordinate (m)"]))
         max_axis_round = (math.ceil(max_axis/1000))*1000
         plt.figure(figsize=(8, 8))
         plt.title("Dift Scatterplot")
@@ -154,7 +160,7 @@ class plots:
         plt.annotate("Point of Apogee", (0, 0))
         plt.tight_layout()
         plt.subplots_adjust(left=0.4, bottom=0.4)
-        plt.savefig(paths.output_dir_main / paths.output_dir_summary / f"Drift_Scatterplot_(generated_on):_{datetime.now().replace(microsecond=0)}.png", bbox_inches="tight")
+        plt.savefig(paths.output_dir_summary / f"Drift_Scatterplot_(generated_on):_{datetime.now().replace(microsecond=0)}.png", bbox_inches="tight")
 
     def plot_hist():
         #I want to eventually make summary histograms from summary stats.

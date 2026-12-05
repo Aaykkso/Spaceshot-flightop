@@ -2,10 +2,10 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Descent simulation",
+            "name": "Python: Main simulation",
             "type": "debugpy",
             "request": "launch",
-            "module": "main.descent_sim",
+            "module": "main.run_sim",
             "cwd": "${workspaceFolder}"
         }
     ]

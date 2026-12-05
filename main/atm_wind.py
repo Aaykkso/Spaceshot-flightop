@@ -1,5 +1,11 @@
 """Store atmosphere and wind environment functions here"""
 
+"""Custom modules"""
+from main.properties import spaceport
+from main.simsettings import steps, lookup, randdate, misc
+from main.process import terminal
+
+"""Public libraries"""
 import random as rdm
 import sys
 import numpy as np
@@ -10,9 +16,6 @@ from pyhwm2014 import HWM14
 import datetime
 from datetime import datetime, timedelta
 from scipy.interpolate import interp1d
-from main.properties import spaceport
-from main.simsettings import steps, lookup, randdate, misc
-from main.process import terminal
 
 today = datetime.now()
 
@@ -28,6 +31,9 @@ class atm:
         return rho
 
 class wind:
+    Wind_vectors = pd.DataFrame()
+    rand_date_dict = {}
+
     def select_utc_sounding_time(mst_hour: float) -> tuple[int, int]:
         """Return the UTC day offset and nearest 00/12 UTC sounding hour."""
         ut = mst_hour + 7
@@ -184,7 +190,7 @@ class wind:
         wind.set_wind_env()
         minalt = spaceport.elev
         maxalt = max_alt_uwyo
-        df = pd.DataFrame({"Altitude (m)": _z_lookup})
+        df = pd.DataFrame({"Altitude (m)": atm._z_lookup})
         df["V_x (m/s)"] = np.nan
         df["V_y (m/s)"] = np.nan
 
@@ -195,7 +201,7 @@ class wind:
             env.wind_velocity_y(altarray_rp)
         ))
         
-        altarray_hwm = np.arange(maxalt + 1, max_alt_lookup + 1, (steps.hwm*1000)) #hwm works in km
+        altarray_hwm = np.arange(maxalt + 1, atm.max_alt_lookup + 1, (steps.hwm*1000)) #hwm works in km
 
         df.loc[altarray_hwm, ["V_x (m/s)", "V_y (m/s)"]] = np.column_stack((
             hwmV_x(altarray_hwm),
@@ -206,10 +212,3 @@ class wind:
             terminal.status_update("build_wind_vector completed", newline=True)
 
         return df
-
-    if misc.toggle_wind_bool: #allows us to turn on/off the wind vector thing
-        #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
-        Wind_vectors = build_wind_vector() 
-    else:
-        Wind_vectors = pd.DataFrame(np.zeros((max_alt_lookup, 3)))
-        Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})
