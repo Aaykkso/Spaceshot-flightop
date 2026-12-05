@@ -1,6 +1,7 @@
 """Store atmosphere and wind environment functions here"""
 
 """Custom modules"""
+import main.formats as formats
 from main.properties import spaceport
 from main.simsettings import steps, lookup, randdate, misc
 from main.process import terminal
@@ -48,7 +49,7 @@ class wind:
         return day_offset, ut_hour
 
     def rand_wind_date(): #gets a random date unless user specifies ranges with day_lower and day_upper
-        terminal.status_update("Selecting random simulation date")
+        terminal.status_update("Selecting random simulation date", prefix=formats.main_str)
 
         is_today = randdate.is_today
         year_lower = randdate.year_lower
@@ -89,16 +90,16 @@ class wind:
         }
 
         if terminal.debug:
-            terminal.status_update("rand_wind_date completed", newline=True)
+            terminal.status_update("rand_wind_date completed", newline=True, prefix=formats.main_str)
 
     def set_wind_env():
-        terminal.status_update("Setting wind environments")
+        terminal.status_update("Setting wind environments", prefix=formats.main_str)
 
         global hwm
         global max_alt_uwyo 
 
         def u_wyo(): #I know func inside func is chud but ill fix it later. 
-            terminal.status_update("Setting RocketPy U Wyoming wind environment (lower)")
+            terminal.status_update("Setting RocketPy U Wyoming wind environment (lower)", prefix=formats.main_str)
 
             global env
             env = Environment(
@@ -108,7 +109,7 @@ class wind:
                 date=(rand_date_dict["year"], rand_date_dict["rockpy_month"], rand_date_dict["rockpy_day"], rand_date_dict["ut_hour"]) #timezone is UTC by default
             )
 
-            terminal.status_update("Scraping U Wyoming sounding database")
+            terminal.status_update("Scraping U Wyoming sounding database", prefix=formats.main_str)
             env.set_atmospheric_model( #real University of Wyoming measured metereological data. Model only reached 32976m altitude. 
                 type="wyoming_sounding",
                 file=f"https://weather.uwyo.edu/wsgi/sounding?datetime={rand_date_dict["year"]}-{rand_date_dict["rockpy_month"]}-{rand_date_dict["rockpy_day"]}%20{rand_date_dict["ut_hour"]}:00:00&id=72365" 
@@ -137,7 +138,7 @@ class wind:
 
         max_alt_uwyo = round(env._max_expected_height)
 
-        terminal.status_update("Setting NASA High Wind Model 2014 wind environment (upper)")
+        terminal.status_update("Setting NASA High Wind Model 2014 wind environment (upper)", prefix=formats.main_str)
         hwm = HWM14(
             altlim=[0, lookup.altmax/1000], #note that hwm works in km, not m
             altstp=steps.hwm,
@@ -180,12 +181,12 @@ class wind:
         )
 
         if terminal.debug:
-            terminal.status_update("set_wind_env completed", newline=True)
+            terminal.status_update("set_wind_env completed", newline=True, prefix=formats.main_str)
 
     def build_wind_vector():
         """Builds horizontal wind components from rocketpy and U Wyoming measurements"""
 
-        terminal.status_update("Building wind vectors")
+        terminal.status_update("Building wind vectors", prefix=formats.main_str)
 
         wind.set_wind_env()
         minalt = spaceport.elev
@@ -209,6 +210,6 @@ class wind:
         ))
 
         if terminal.debug:
-            terminal.status_update("build_wind_vector completed", newline=True)
+            terminal.status_update("build_wind_vector completed", newline=True, prefix=formats.main_str)
 
         return df

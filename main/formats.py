@@ -1,6 +1,8 @@
 """Store dictionary formats here"""
 import pandas as pd
 
+main_str = "" #only variable that gets changed actively when program runs
+
 class dicts:
     # Columns recorded for each simulation timestep.
     output_format = {

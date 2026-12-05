@@ -7,6 +7,7 @@ terminal.status_update("Importing libraries...")
 """Custom modules"""
 from main.properties import dart, flight, parachute, spaceport
 from main.simsettings import misc
+import main.formats as formats
 from main.formats import dicts
 import main.atm_wind as atm_wind
 from main.atm_wind import atm, wind
@@ -27,7 +28,7 @@ from datetime import datetime
 terminal.status_update("Libraries imported succesfully")
 terminal.ignore_warnings()
 
-main_str = ""
+main_str = formats.main_str
 
 def descent_sim(dt: float, toggle_wind_bool=True):
     """Simulate descent in fixed timesteps and save the recorded states to CSV.
@@ -155,6 +156,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         f"Trials completed: 0 of {trials} (0.00%). "
         f"About {initial_remaining_seconds / 60:.1f} minutes remaining"
     )
+    formats.main_str = main_str
     terminal.status_update("Starting first trial", prefix=main_str)
     output_dir_main = Path(__file__).resolve().parent / "Simulations"
     output_dir_main.mkdir(parents=True, exist_ok=True)
@@ -182,10 +184,12 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"({((trial_no/trials)*100):.2f}%). "
             f"About {remaining_seconds / 60:.1f} minutes remaining"
         )
+        formats.main_str = main_str
         terminal.status_update("Trial output saved", prefix=main_str)
 
     print()
     main_str = "All trials complete. Saving results..."
+    formats.main_str = main_str
     terminal.status_update("Writing summary to CSV", prefix=main_str)
     analysis.summary_df.to_csv(analysis.Summary_Path, index=False)
 
@@ -196,6 +200,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
     print()
     main_str = ""
+    formats.main_str = main_str
     if debug:
         terminal.status_update("monte_carlo completed", newline=True, prefix=main_str)
 

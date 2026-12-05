@@ -1,4 +1,5 @@
 """Store general debugging, plotting, saving, and printing processes here"""
+import main.formats as formats
 
 import warnings
 from pathlib import Path
@@ -32,7 +33,7 @@ class terminal:
 
 class savework:
     def auto_commit(message="Automatic commit"): #auto commit function so we don't lose large simulations
-        terminal.status_update("Committing results to GitHub")
+        terminal.status_update("Committing results to GitHub", prefix=formats.main_str)
 
         # Stage all changes
         subprocess.run(["git", "add", "."], check=True)
@@ -49,7 +50,7 @@ class savework:
         print()
 
         if terminal.debug:
-            terminal.status_update("auto_commit completed", newline=True)
+            terminal.status_update("auto_commit completed", newline=True, prefix=formats.main_str)
 
 class paths:
     output_dir_main = Path(__file__).resolve().parent / "Simulations"

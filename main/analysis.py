@@ -4,6 +4,7 @@
 from main.properties import dart, flight, spaceport
 from main.simsettings import steps, lookup, randdate
 from main.process import terminal, paths
+import main.formats as formats
 from main.formats import dicts
 import main.atm_wind as atm_wind
 from main.atm_wind import atm, wind
@@ -20,7 +21,7 @@ summary_df = pd.DataFrame(dicts.summary_format)
 
 class wmean:
     def get_wmean_wind(): #finds the weighted average magnitude of wind vector (weighted according to air density)
-        terminal.status_update("Calculating weighted mean wind magnitude")
+        terminal.status_update("Calculating weighted mean wind magnitude", prefix=formats.main_str)
 
         x_square = ((wind.Wind_vectors["V_x (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)
         y_square = ((wind.Wind_vectors["V_y (m/s)"][round(spaceport.elev):round(flight.apogee)])**2)
@@ -33,7 +34,7 @@ class wmean:
 
 class summary:
     def summary_stats(df): #in_df is the dataframe of a single simulation. out_df is the running dataframe of summary stats. 
-        terminal.status_update("Generating summary stats")
+        terminal.status_update("Generating summary stats", prefix=formats.main_str)
 
         global Summary_Path
         Summary_Path = paths.output_dir_summary / f"Summary_Stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv".replace(" ", "_")
@@ -65,11 +66,11 @@ class summary:
         #updates global summary_df so no return statement necessary
 
         if terminal.debug:
-            terminal.status_update("summary_stats completed", newline=True)
+            terminal.status_update("summary_stats completed", newline=True, prefix=formats.main_str)
 
     @staticmethod
     def write_about(trials, dt):
-        terminal.status_update("Writing about.txt")
+        terminal.status_update("Writing about.txt", prefix=formats.main_str)
         with open(paths.output_dir_main / "about.txt", "w") as about: #write an about.txt file for the simulation.
             about.write(
                 "---Simulation Info---\n"+
@@ -124,7 +125,7 @@ class plots:
     def plot_descent(df, output_dir_sub, trial_no, date_seed_str): #needs work to be more comprehensive. I should probably add a graph of raw wind vectors over time.
         """Save a time-series plot for each recorded simulation quantity."""
 
-        terminal.status_update("Plotting descent")
+        terminal.status_update("Plotting descent", prefix=formats.main_str)
 
         x = df["Time (s)"]
         for key in dicts.output_format.keys():
@@ -141,7 +142,7 @@ class plots:
                 plt.close("all")
 
         if terminal.debug:
-            terminal.status_update("plot_descent completed", newline=True)
+            terminal.status_update("plot_descent completed", newline=True, prefix=formats.main_str)
 
     def plot_scatter():
         x = summary_df["Touchdown X-coordinate (m)"]
