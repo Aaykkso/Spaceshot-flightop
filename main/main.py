@@ -234,7 +234,7 @@ def main(trials, dt):
     print()
     monte_carlo(trials, dt)
     auto_commit() #auto commit so we don't lose big sims
-    #change this comment to force manual commit. Manual commit on 12/5/26
+    #change this comment to force manual commit. Manual commit on 12/7/2026
     status_update("Simulation complete!", newline=True, prefix=main_str)
 
     if debug:

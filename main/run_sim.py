@@ -13,6 +13,6 @@ Save important results before running.
 """
 
 main.main(
-    trials = 6,
-    dt = 5
+    trials = 5,
+    dt = 0.1
 )
