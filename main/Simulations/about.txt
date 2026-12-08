@@ -1,16 +1,16 @@
 ---Simulation Info---
 
-Generated on 2026-12-08 01:52:52
-Ran 1 trials with a timestep of 0.1 second(s)
+Generated on 2026-12-08 02:00:10
+Ran 6 trials with a timestep of 5 second(s)
 
 Settings used from simsettings.py:
 RocketPy Environment measurement step - 1m
 HWM2014 measurement step - 0.001km
 USSA1976 measurement step - 1m
 Maximum altitude lookup - 150000m
-Random date year range - from 2016 to 2026
-Random date day range (day of year) - from 91 to 121
-Random date hour range (military time in MST) - from 8 to 20
+Random date year range - from 2025 to 2026
+Random date day range (day of year) - from 91 to 92
+Random date hour range (military time in MST) - from 16 to 20
 Override and use today's date - False
 
 Rocket properties used from properties.py:
