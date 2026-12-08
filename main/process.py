@@ -36,6 +36,12 @@ def ignore_warnings():
         category=RuntimeWarning,
         module=r"rocketpy\.mathutils(?:\..*)?",
     )
+    warnings.filterwarnings(
+        "ignore",
+        message=r"divide by zero encountered in divide",
+        category=RuntimeWarning,
+        module=r"scipy\.interpolate(?:\..*)?",
+    )
 
 
 def auto_commit(message="Automatic commit"):

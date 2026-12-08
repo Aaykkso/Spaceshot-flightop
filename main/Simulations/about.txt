@@ -1,16 +1,16 @@
 ---Simulation Info---
 
-Generated on 2026-12-08 16:20:16
-Completed 3 trial(s) before the import error; any in-progress trial was not included; timestep unavailable
+Generated on 2026-12-08 16:33:06
+Ran 5 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
 RocketPy Environment measurement step - 1m
 HWM2014 measurement step - 0.001km
 USSA1976 measurement step - 1m
 Maximum altitude lookup - 150000m
-Random date year range - from 2022 to 2023
-Random date day range (day of year) - from 91 to 92
-Random date hour range (military time in MST) - from 16 to 20
+Random date year range - from 2016 to 2026
+Random date day range (day of year) - from 91 to 120
+Random date hour range (military time in MST) - from 8 to 20
 Override and use today's date - False
 
 Rocket properties used from properties.py:
@@ -38,6 +38,6 @@ Lattitude - 32.9861293888°N
 Longtitude - -106.97166278°W
 
 
-Encountered runtime import error during simulation: True
+Encountered runtime import error during simulation: False
 A summary of all simulations can be found in "Summary_Stats_(generated_on):_(date).csv"
 Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the "Trial_(#)" folder.
