@@ -4,6 +4,7 @@ import subprocess
 import warnings
 from datetime import datetime
 from pathlib import Path
+import sys
 
 import main.formats as formats
 
@@ -45,3 +46,14 @@ def auto_commit(message="Automatic commit"):
     print()
     if debug:
         status_update("auto_commit completed", newline=True, prefix=formats.main_str)
+
+def quit_early():
+    import main.analysis as analysis
+    print("Analyzing and saving existing progress...")
+    analysis.summary_df.to_csv(analysis.Summary_Path, index=False)
+    if not analysis.summary_df.empty:
+        analysis.plot_scatter()
+    analysis.write_about(run_error=True)
+    auto_commit()
+    print("Closing program...")
+    sys.exit()

@@ -39,3 +39,11 @@ wind_vector_format = {
     "V_x (m/s)": [],
     "V_y (m/s)": [],
 }
+
+rand_date_dict = { #not used but here for convenience to keep track of dicts
+    "hwm_day": 0,
+    "year": 0,
+    "rockpy_day": 0,
+    "rockpy_month": 0,
+    "ut_hour": 0
+}

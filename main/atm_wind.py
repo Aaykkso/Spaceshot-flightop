@@ -48,6 +48,70 @@ def select_utc_sounding_time(mst_hour: float) -> tuple[int, int]:
     return divmod(selected_utc, 24)
 
 
+def rand_date_list():
+    """Sets list of all possible dates based on ranges in simsettings.py"""
+    global date_df
+    year_list = np.arange(simsettings.year_lower, simsettings.year_upper + 1)
+    day_list = np.arange(simsettings.day_lower, simsettings.day_upper + 1)
+    hour_list = np.arange(
+        simsettings.hour_lower,
+        simsettings.hour_upper + (1 / simsettings.hour_inc),
+        1 / simsettings.hour_inc,
+    )
+    date_df = pd.DataFrame(
+        (
+            (year, day, hour)
+            for year in year_list
+            for day in day_list
+            for hour in hour_list
+        ),
+        columns=("year", "day", "hour"),
+    )
+    date_df = date_df.loc[
+        ~(
+            (date_df["year"] == today.year)
+            & (date_df["day"] >= today.timetuple().tm_yday)
+        )
+    ].reset_index(drop=True)
+
+def rand_wind_date_new():
+    global date_df
+    global rand_date_dict
+    global dates_exhausted
+
+    dates_exhausted = False
+    if simsettings.is_today:
+        year = today.year
+        hwm_day = today.timetuple().tm_yday
+        hour_init = today.hour + round(today.minute / 4) / 15
+    else:
+        if date_df.empty:
+            dates_exhausted = True
+            raise RuntimeError(
+                "Eligible dates for random selection have been exhausted.\n"
+                "Please expand date range or reduce trial count."
+            )
+        irand = rdm.choice(date_df.index)
+        selected_date = date_df.loc[irand]
+        year = int(selected_date["year"])
+        hwm_day = int(selected_date["day"])
+        hour_init = float(selected_date["hour"])
+        date_df = date_df.drop(index=irand)
+
+    day_offset, ut_hour = select_utc_sounding_time(hour_init)
+    sounding_date = datetime(year, 1, 1) + timedelta(days=hwm_day - 1 + day_offset)
+    year = sounding_date.year
+    hwm_day = sounding_date.timetuple().tm_yday
+
+    rand_date_dict = {
+        "hwm_day": hwm_day,
+        "year": year,
+        "rockpy_day": sounding_date.day,
+        "rockpy_month": sounding_date.month,
+        "ut_hour": ut_hour,
+    }
+
+
 def rand_wind_date():
     process.status_update("Selecting random simulation date", prefix=formats.main_str)
     global rand_date_dict
@@ -119,26 +183,21 @@ def set_wind_env(dt=None):
     retry = 0
     while retry < simsettings.uwyo_retry_lim:
         try:
-            rand_wind_date()
+            rand_wind_date_new()
             u_wyo()
             retry = 0
             break
-        except (ImportError, RequestException):
+        except (ImportError, RequestException, RuntimeError):
             retry += 1
             if retry >= simsettings.uwyo_retry_lim:
-                import main.analysis as analysis
-
                 print()
                 print(f"Attempted to load a radiosonde {simsettings.uwyo_retry_lim} times and failed.")
                 print("Please inspect the network connection and radiosonde database.")
-                print("Analyzing and saving existing progress...")
-                analysis.summary_df.to_csv(analysis.Summary_Path, index=False)
-                if not analysis.summary_df.empty:
-                    analysis.plot_scatter()
-                analysis.write_about(dt=dt, run_error=True)
-                process.auto_commit()
-                print("Closing program...")
-                sys.exit()
+                process.quit_early()
+            elif dates_exhausted:
+                print()
+                print("Eligeable dates for random selection have been exhausted.\nPlease expand date range or reduce trial count.")
+                process.quit_early()
 
     max_alt_uwyo = round(env._max_expected_height)
     process.status_update("Setting NASA High Wind Model 2014 wind environment (upper)", prefix=formats.main_str)

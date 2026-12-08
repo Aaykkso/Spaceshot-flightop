@@ -11,7 +11,8 @@ year_lower = 2016
 year_upper = 2026
 day_lower = 91
 day_upper = 121
-hour_lower = 8
+#Randomly selected hours between hour_lower and hour_upper will convert to either 5AM or 5PM MST, or 12AM/12PM UTC
+hour_lower = 8 
 hour_upper = 20
 
 timeinit = 1

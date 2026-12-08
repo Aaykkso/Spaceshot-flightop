@@ -122,8 +122,6 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     if debug:
         status_update("descent_sim completed", newline=True, prefix=main_str)
 
-    #out_df.to_csv(Output_Path)
-
 def monte_carlo(trials: int, dt: float, status_check=False):
     """
     Same parameters as descent_sim, except for Cd_lat and A_lat since they are calculated with Cd_lateral. Plus no. of trials. 
@@ -192,10 +190,11 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         f"Summary_Stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv"
     ).replace(" ", "_")
     elapsed_trial_seconds = 0.0
+    atm_wind.rand_date_list() #set list of eligeable dates to choose from at program launch. 
     for trial_no in range(1, trials+1):
         trialstart = time.perf_counter()
         descent_sim(dt)
-        date_seed_str = f"{atm_wind.rand_date_dict["rockpy_month"]}-{atm_wind.rand_date_dict["rockpy_day"]}-{atm_wind.rand_date_dict["year"]}"
+        date_seed_str = f"{atm_wind.rand_date_dict["rockpy_month"]}-{atm_wind.rand_date_dict["rockpy_day"]}-{atm_wind.rand_date_dict["year"]}_{atm_wind.rand_date_dict["ut_hour"]}:00_UTC"
         output_dir_sub = output_dir_main / f"Trial_{trial_no}:_{date_seed_str}"
         output_dir_sub.mkdir(parents=True, exist_ok=True)
         analysis.plot_descent(out_df, output_dir_sub, trial_no, date_seed_str)
