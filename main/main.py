@@ -212,6 +212,7 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         )
         formats.main_str = main_str
         status_update("Trial output saved", prefix=main_str)
+        print(atm_wind.date_df) #debugging
 
     print()
     main_str = "All trials complete. Saving results..."

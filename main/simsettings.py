@@ -7,10 +7,10 @@ ussa = 1
 altmax = 150000
 
 is_today = False
-year_lower = 2025
+year_lower = 2026
 year_upper = 2026
 day_lower = 91
-day_upper = 92
+day_upper = 91
 #Randomly selected hours between hour_lower and hour_upper will convert to either 5AM or 5PM MST, or 12AM/12PM UTC
 #Values listed are in MST
 hour_lower = 16 

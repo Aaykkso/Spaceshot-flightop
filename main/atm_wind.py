@@ -58,6 +58,10 @@ def rand_date_list():
         simsettings.hour_upper + (1 / simsettings.hour_inc),
         1 / simsettings.hour_inc,
     )
+    for hour in hour_list: #make the hour portion of date_df represent the hour that gets selected from select_utc_sounding_time()
+        index = np.where(hour_list == hour)[0]
+        hour_list[index] = select_utc_sounding_time(hour)[1] #select_utc_sounding_time returns a tuple
+
     date_df = pd.DataFrame(
         (
             (year, day, hour)
@@ -73,6 +77,9 @@ def rand_date_list():
             & (date_df["day"] >= today.timetuple().tm_yday)
         )
     ].reset_index(drop=True)
+
+    date_df = date_df.drop_duplicates()
+
 
 def rand_wind_date_new():
     global date_df
@@ -96,7 +103,7 @@ def rand_wind_date_new():
         year = int(selected_date["year"])
         hwm_day = int(selected_date["day"])
         hour_init = float(selected_date["hour"])
-        date_df = date_df.drop(index=irand)
+        date_df = date_df.drop(index=irand) #remove date from eligiable list once selected
 
     day_offset, ut_hour = select_utc_sounding_time(hour_init)
     sounding_date = datetime(year, 1, 1) + timedelta(days=hwm_day - 1 + day_offset)
