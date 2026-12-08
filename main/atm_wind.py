@@ -58,9 +58,11 @@ def rand_date_list():
         simsettings.hour_upper + (1 / simsettings.hour_inc),
         1 / simsettings.hour_inc,
     )
-    for hour in hour_list: #make the hour portion of date_df represent the hour that gets selected from select_utc_sounding_time()
+    for hour in hour_list: #make the hour portion of date_df represent the hour that gets selected from select_utc_sounding_time() (in MST)
         index = np.where(hour_list == hour)[0]
-        hour_list[index] = select_utc_sounding_time(hour)[1] #select_utc_sounding_time returns a tuple
+        hour_list[index] = ((select_utc_sounding_time(hour)[1] - 7) + 24)%24 
+        #select_utc_sounding_time returns a tuple. 
+        #This converts to UTC, then back to MST in order to round to nearest 5AM or 5PM in MST
 
     date_df = pd.DataFrame(
         (
@@ -81,7 +83,8 @@ def rand_date_list():
     date_df = date_df.drop_duplicates()
 
 
-def rand_wind_date_new():
+def rand_wind_date():
+    process.status_update("Selecting random simulation date", prefix=formats.main_str)
     global date_df
     global rand_date_dict
     global dates_exhausted
@@ -107,43 +110,6 @@ def rand_wind_date_new():
 
     day_offset, ut_hour = select_utc_sounding_time(hour_init)
     sounding_date = datetime(year, 1, 1) + timedelta(days=hwm_day - 1 + day_offset)
-    year = sounding_date.year
-    hwm_day = sounding_date.timetuple().tm_yday
-
-    rand_date_dict = {
-        "hwm_day": hwm_day,
-        "year": year,
-        "rockpy_day": sounding_date.day,
-        "rockpy_month": sounding_date.month,
-        "ut_hour": ut_hour,
-    }
-
-
-def rand_wind_date():
-    process.status_update("Selecting random simulation date", prefix=formats.main_str)
-    global rand_date_dict
-
-    if not simsettings.is_today:
-        year = rdm.randint(simsettings.year_lower, simsettings.year_upper)
-        if year != today.year:
-            hwm_day = rdm.randint(simsettings.day_lower, simsettings.day_upper)
-        else:
-            hwm_day = rdm.randint(
-                simsettings.day_lower,
-                min(today.timetuple().tm_yday, simsettings.day_upper) - 2,
-            )
-        hour_init = rdm.randint(
-            simsettings.hour_lower * simsettings.hour_inc,
-            simsettings.hour_upper * simsettings.hour_inc,
-        ) / simsettings.hour_inc
-    else:
-        hwm_day = datetime.now().timetuple().tm_yday
-        year = today.year
-        hour_init = round(today.minute / 4) / 15
-
-    day_offset, ut_hour = select_utc_sounding_time(hour_init)
-    hwm_day += day_offset
-    sounding_date = datetime(year, 1, 1) + timedelta(days=hwm_day - 1)
     year = sounding_date.year
     hwm_day = sounding_date.timetuple().tm_yday
 
@@ -190,7 +156,7 @@ def set_wind_env(dt=None):
     retry = 0
     while retry < simsettings.uwyo_retry_lim:
         try:
-            rand_wind_date_new()
+            rand_wind_date()
             u_wyo()
             retry = 0
             break
