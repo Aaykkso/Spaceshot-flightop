@@ -77,6 +77,7 @@ def summary_stats(df):
         f"{atm_wind.rand_date_dict['rockpy_day']}-"
         f"{atm_wind.rand_date_dict['year']}"
     )
+    summary_df.loc[index, "Simulated Date Hour (UTC)"] = f"{atm_wind.rand_date_dict['ut_hour']}:00"
 
     if process.debug:
         process.status_update("summary_stats completed", newline=True, prefix=formats.main_str)
@@ -108,8 +109,9 @@ def write_about(trials=None, dt=None, run_error: bool = False):
             f"Maximum altitude lookup - {simsettings.altmax}m\n"
             f"Random date year range - from {simsettings.year_lower} to {simsettings.year_upper}\n"
             f"Random date day range (day of year) - from {simsettings.day_lower} to {simsettings.day_upper}\n"
-            f"Random date hour range (military time in MST) - from {simsettings.hour_lower} to {simsettings.hour_upper}\n"
-            f"Override and use today's date - {simsettings.is_today}\n\n"
+            f"Random date hour range (military time in MST) - from {simsettings.hour_lower}:00 to {simsettings.hour_upper}:00\n"
+            f"Override and use today's date - {simsettings.is_today}\n"
+            f"Wind on - {simsettings.toggle_wind_bool}\n\n"
             "Rocket properties used from properties.py:\n"
             f"Dart dry mass - {drymass}kg\n"
             f"Parachute area - {parachute_area}m^2\n"

@@ -25,6 +25,7 @@ output_format = {
 summary_format = {
     "Trial No.": [],
     "Simulated Date Seed": pd.Series(dtype="string"),
+    "Simulated Date Hour (UTC)": pd.Series(dtype="string"),
     "Touchdown X-coordinate (m)": [],
     "Touchdown Y-coordinate (m)": [],
     "Drift Radius (m)": [],
