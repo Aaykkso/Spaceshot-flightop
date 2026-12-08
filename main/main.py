@@ -1,19 +1,23 @@
 """main, uses all the separate python modules."""
 
 print()
-from main.process import paths, terminal, savework
-terminal.status_update("Importing libraries...")
+from main.process import (
+    auto_commit,
+    ignore_warnings,
+    output_dir_main,
+    output_dir_summary,
+    status_update,
+)
+status_update("Importing libraries...")
 
 """Custom modules"""
-from main.properties import dart, flight, parachute, spaceport
-from main.simsettings import misc
+import main.properties as properties
+import main.simsettings as simsettings
 import main.formats as formats
-from main.formats import dicts
 import main.atm_wind as atm_wind
-from main.atm_wind import atm, wind
-from main.physics import phys, g, gforce, comp
+import main.physics as physics
 import main.analysis as analysis
-from main.analysis import summary
+import main.process as process
 
 """Public libraries"""
 import math
@@ -25,8 +29,8 @@ import pandas as pd
 import datetime
 from datetime import datetime
 
-terminal.status_update("Libraries imported succesfully")
-terminal.ignore_warnings()
+status_update("Libraries imported succesfully")
+ignore_warnings()
 
 main_str = formats.main_str
 
@@ -37,16 +41,22 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     """
     global main_str
 
-    terminal.status_update("Starting new simulation", prefix=main_str)
+    status_update("Starting new simulation", prefix=main_str)
 
     global out_df
-    out_df = pd.DataFrame(dicts.output_format) #reset out_df each time
+    out_df = pd.DataFrame(formats.output_format)
 
-    drymass = dart.drymass
-    C_d_z = dart.Cd_nose
-    C_d_lat, A_lat = dart.Cd_lateral(dart.diameter, dart.length, dart.nose_length, dart.tube_length, dart.fin_area)
-    A_z = (((dart.diameter*dart.IN/2)**2)*math.pi)
-    alt_initial = flight.apogee
+    drymass = properties.drymass
+    C_d_z = properties.Cd_nose
+    C_d_lat, A_lat = properties.cd_lateral(
+        properties.diameter,
+        properties.length,
+        properties.nose_length,
+        properties.tube_length,
+        properties.fin_area,
+    )
+    A_z = (((properties.diameter * properties.IN / 2)**2) * math.pi)
+    alt_initial = properties.apogee
 
     t = 0
     x = 0
@@ -62,21 +72,27 @@ def descent_sim(dt: float, toggle_wind_bool=True):
 
     if toggle_wind_bool: #allows us to turn on/off the wind vector thing
         #Wind_vectors = build_wind_vector(Wind_seedx, Wind_seedy, build_wind_grad(Wind_grad_mag))
-        Wind_vectors = wind.build_wind_vector(dt=dt)
+        Wind_vectors = atm_wind.build_wind_vector(dt=dt)
     else:
-        Wind_vectors = pd.DataFrame(np.zeros((atm.max_alt_lookup, 3)))
+        Wind_vectors = pd.DataFrame(np.zeros((atm_wind.max_alt_lookup, 3)))
         Wind_vectors = Wind_vectors.rename(columns={0: "Altitude (m)", 1: "V_x (m/s)", 2: "V_y (m/s)"})
-    wind.Wind_vectors = Wind_vectors
+    atm_wind.Wind_vectors = Wind_vectors
 
-    terminal.status_update("Simulating descent", prefix=main_str)
-    while alt > spaceport.elev:
+    status_update("Simulating descent", prefix=main_str)
+    while alt > properties.elev:
         # Record the current state before advancing to the next timestep.
         #empty strings are a work in progress.
-        rho = atm.get_Density(alt)
+        rho = atm_wind.get_density(alt)
         # Wind values are looked up at the nearest whole-meter altitude.
-        if alt < flight.depalt and not dep_complete: #I tried this and wind air resistance reaches nearly 10,000 N at deployment. That doesn't feel right.
+        if alt < properties.depalt and not dep_complete:
             dep_time += dt
-            C_d_z, A_z, dep_started, dep_complete = parachute.deploy(Cd_i=dart.Cd_nose, A_i=(((dart.diameter*dart.IN/2)**2)*math.pi), Cd_f=dart.parachute_Cd, A_f=dart.parachute_area, t=dep_time)
+            C_d_z, A_z, dep_started, dep_complete = properties.deploy_parachute(
+                Cd_i=properties.Cd_nose,
+                A_i=((properties.diameter * properties.IN / 2)**2) * math.pi,
+                Cd_f=properties.parachute_Cd,
+                A_f=properties.parachute_area,
+                t=dep_time,
+            )
         Wind_x = np.interp(
             alt,
             Wind_vectors["Altitude (m)"],
@@ -87,23 +103,24 @@ def descent_sim(dt: float, toggle_wind_bool=True):
                     Wind_vectors["Altitude (m)"],
                     Wind_vectors["V_y (m/s)"]
                     )
-        F_x = comp.get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho)
-        F_y = comp.get_force_comp(C_d_lat, A_lat, (Wind_y-V_y), rho)
-        F_z = comp.get_force_comp(C_d_z, A_z, -V_z, rho)
-        out_df.loc[len(out_df)] = [t, x, y, alt, Wind_x, Wind_y, V_x, V_y, V_z, rho, gforce.get_g_force(drymass, alt), g.get_Gravity(alt), F_x, F_y, F_z, phys.get_f_net_mag(F_x, F_y, (F_z+gforce.get_g_force(drymass, alt)))]
+        F_x = physics.get_force_comp(C_d_lat, A_lat, Wind_x-V_x, rho)
+        F_y = physics.get_force_comp(C_d_lat, A_lat, Wind_y-V_y, rho)
+        F_z = physics.get_force_comp(C_d_z, A_z, -V_z, rho)
+        g_force = physics.get_g_force(drymass, alt)
+        out_df.loc[len(out_df)] = [t, x, y, alt, Wind_x, Wind_y, V_x, V_y, V_z, rho, g_force, physics.get_gravity(alt), F_x, F_y, F_z, physics.get_f_net_mag(F_x, F_y, F_z+g_force)]
         #update variables recursively, I don't know if the order is really correct
         t += dt
-        V_x += phys.get_dV(drymass, comp.get_force_comp(C_d_lat, A_lat, (Wind_x-V_x), rho), dt)
-        V_y += phys.get_dV(drymass, comp.get_force_comp(C_d_lat, A_lat, (Wind_y-V_y), rho), dt)
-        V_z += phys.get_dV(drymass, phys.get_z_net(C_d_z, A_z, V_z, rho, drymass, alt), dt)
-        x += phys.get_dP(V_x, dt)
-        y += phys.get_dP(V_y, dt)
-        alt += phys.get_dP(V_z, dt)
+        V_x += physics.get_dV(drymass, physics.get_force_comp(C_d_lat, A_lat, Wind_x-V_x, rho), dt)
+        V_y += physics.get_dV(drymass, physics.get_force_comp(C_d_lat, A_lat, Wind_y-V_y, rho), dt)
+        V_z += physics.get_dV(drymass, physics.get_z_net(C_d_z, A_z, V_z, rho, drymass, alt), dt)
+        x += physics.get_dP(V_x, dt)
+        y += physics.get_dP(V_y, dt)
+        alt += physics.get_dP(V_z, dt)
     global wind_global 
     wind_global = Wind_vectors
 
     if debug:
-        terminal.status_update("descent_sim completed", newline=True, prefix=main_str)
+        status_update("descent_sim completed", newline=True, prefix=main_str)
 
     #out_df.to_csv(Output_Path)
 
@@ -134,15 +151,22 @@ def monte_carlo(trials: int, dt: float, status_check=False):
 
     global debug
     debug = status_check #if this is turned on, every function prints status updates of what it does. 
-    drymass = dart.drymass
-    C_d_z = dart.parachute_Cd
-    A_z = dart.parachute_area
-    alt_initial = flight.apogee
-    C_d_lat, A_lat = dart.Cd_lateral(dart.diameter, dart.length, dart.nose_length, dart.tube_length, dart.fin_area)
+    process.debug = status_check
+    drymass = properties.drymass
+    C_d_z = properties.parachute_Cd
+    A_z = properties.parachute_area
+    alt_initial = properties.apogee
+    C_d_lat, A_lat = properties.cd_lateral(
+        properties.diameter,
+        properties.length,
+        properties.nose_length,
+        properties.tube_length,
+        properties.fin_area,
+    )
     print()
-    terminal.status_update(
+    status_update(
         f"Starting Monte Carlo sim of {trials} trials with timestep of {dt} seconds. "
-        f'This will take about {misc.timeinit*trials} minutes.',
+        f'This will take about {simsettings.timeinit*trials} minutes.',
         newline=True,
     )
     print()
@@ -151,19 +175,19 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     global output_dir_summary
     global date_seed_str
     global trial_no
-    initial_remaining_seconds = misc.timeinit * 60 * trials
+    initial_remaining_seconds = simsettings.timeinit * 60 * trials
     main_str = (
         f"Trials completed: 0 of {trials} (0.00%). "
         f"About {initial_remaining_seconds / 60:.1f} minutes remaining"
     )
     formats.main_str = main_str
-    terminal.status_update("Starting first trial", prefix=main_str)
+    status_update("Starting first trial", prefix=main_str)
     output_dir_main = Path(__file__).resolve().parent / "Simulations"
     output_dir_main.mkdir(parents=True, exist_ok=True)
     output_dir_summary = output_dir_main / f"Summary_(generated_on):_{datetime.now().replace(microsecond=0)}"
     output_dir_summary.mkdir(parents=True, exist_ok=True)
-    paths.output_dir_main = output_dir_main
-    paths.output_dir_summary = output_dir_summary
+    process.output_dir_main = output_dir_main
+    process.output_dir_summary = output_dir_summary
     analysis.Summary_Path = output_dir_summary / (
         f"Summary_Stats_(generated_on):_{datetime.now().replace(microsecond=0)}.csv"
     ).replace(" ", "_")
@@ -174,9 +198,9 @@ def monte_carlo(trials: int, dt: float, status_check=False):
         date_seed_str = f"{atm_wind.rand_date_dict["rockpy_month"]}-{atm_wind.rand_date_dict["rockpy_day"]}-{atm_wind.rand_date_dict["year"]}"
         output_dir_sub = output_dir_main / f"Trial_{trial_no}:_{date_seed_str}"
         output_dir_sub.mkdir(parents=True, exist_ok=True)
-        analysis.plots.plot_descent(out_df, output_dir_sub, trial_no, date_seed_str)
-        analysis.summary.summary_stats(out_df)
-        terminal.status_update("Writing output to CSV", prefix=main_str)
+        analysis.plot_descent(out_df, output_dir_sub, trial_no, date_seed_str)
+        analysis.summary_stats(out_df)
+        status_update("Writing output to CSV", prefix=main_str)
         out_df.to_csv(output_dir_sub / f"output_{trial_no}:_{date_seed_str}.csv", index=False)
         elapsed_trial_seconds += time.perf_counter() - trialstart
         remaining_seconds = (
@@ -188,34 +212,34 @@ def monte_carlo(trials: int, dt: float, status_check=False):
             f"About {remaining_seconds / 60:.1f} minutes remaining"
         )
         formats.main_str = main_str
-        terminal.status_update("Trial output saved", prefix=main_str)
+        status_update("Trial output saved", prefix=main_str)
 
     print()
     main_str = "All trials complete. Saving results..."
     formats.main_str = main_str
-    terminal.status_update("Writing summary to CSV", prefix=main_str)
+    status_update("Writing summary to CSV", prefix=main_str)
     analysis.summary_df.to_csv(analysis.Summary_Path, index=False)
 
-    analysis.plots.plot_scatter()
+    analysis.plot_scatter()
 
-    terminal.status_update("Writing about.txt", prefix=main_str)
-    summary.write_about(trials, dt)
+    status_update("Writing about.txt", prefix=main_str)
+    analysis.write_about(trials, dt)
 
     print()
     main_str = ""
     formats.main_str = main_str
     if debug:
-        terminal.status_update("monte_carlo completed", newline=True, prefix=main_str)
+        status_update("monte_carlo completed", newline=True, prefix=main_str)
 
 def main(trials, dt):
     print()
     monte_carlo(trials, dt)
-    savework.auto_commit() #auto commit so we don't lose big sims
+    auto_commit() #auto commit so we don't lose big sims
     #change this comment to force manual commit. Manual commit on 12/5/26
-    terminal.status_update("Simulation complete!", newline=True, prefix=main_str)
+    status_update("Simulation complete!", newline=True, prefix=main_str)
 
     if debug:
-        terminal.status_update("main completed", newline=True, prefix=main_str)
+        status_update("main completed", newline=True, prefix=main_str)
 
 if __name__ == "__main__":
     main()

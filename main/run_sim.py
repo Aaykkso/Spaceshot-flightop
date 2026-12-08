@@ -3,13 +3,16 @@ import main.main as main
 """
 Run monte carlo sim here:
 
-Trials = number of trials
+trials = number of trials
 dt = simulation timestep (in seconds)
 
 all other settings can be found under simsettings.py with dart properties under properties.py
+
+Please note that running the sim will delete existing trials and summaries from the GitHub.
+Save important results before running. 
 """
 
 main.main(
-    trials = 150,
+    trials = 1,
     dt = 0.1
 )
