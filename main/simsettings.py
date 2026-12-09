@@ -7,7 +7,7 @@ ussa = 1
 altmax = 150000
 
 is_today = False
-year_lower = 2016
+year_lower = 2000
 year_upper = 2026
 day_lower = 91 #April 1
 day_upper = 120 #April 30

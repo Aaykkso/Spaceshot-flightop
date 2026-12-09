@@ -6,6 +6,8 @@ from datetime import datetime
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import pathlib
+from pathlib import Path
 
 import main.atm_wind as atm_wind
 import main.formats as formats
@@ -43,7 +45,7 @@ def get_wmean_wind():
     return float(np.sum(((x_square + y_square) ** 0.5) * weight) / n)
 
 
-def summary_stats(df):
+def summary_stats(df, backup=False, dir_str=""):
     process.status_update("Generating summary stats", prefix=formats.main_str)
     global summary_df
 
@@ -63,27 +65,41 @@ def summary_stats(df):
 
     from main.properties import elev
 
-    x_ground_wind = atm_wind.Wind_vectors.loc[elev, "V_x (m/s)"]
-    y_ground_wind = atm_wind.Wind_vectors.loc[elev, "V_y (m/s)"]
+    #x_ground_wind = atm_wind.Wind_vectors.loc[elev, "V_x (m/s)"]
+    #y_ground_wind = atm_wind.Wind_vectors.loc[elev, "V_y (m/s)"]
+
+    x_ground_wind = df.loc[last, "X-component Wind Velocity (m/s)"]
+    y_ground_wind = df.loc[last, "Y-component Wind Velocity (m/s)"]
+
     summary_df.loc[index, "Ground Wind Speed (m/s)"] = math.sqrt(
         x_ground_wind**2 + y_ground_wind**2
     )
     summary_df.loc[index, "Ground Wind Heading (°CWN)"] = (
         math.degrees(math.atan2(x_ground_wind, y_ground_wind)) % 360
     )
-    summary_df.loc[index, "Weighted Mean Wind Magnitude (m/s)"] = get_wmean_wind()
-    summary_df.loc[index, "Simulated Date Seed"] = (
-        f"{atm_wind.rand_date_dict['rockpy_month']}-"
-        f"{atm_wind.rand_date_dict['rockpy_day']}-"
-        f"{atm_wind.rand_date_dict['year']}"
-    )
-    summary_df.loc[index, "Simulated Date Hour (UTC)"] = f"{atm_wind.rand_date_dict['ut_hour']}:00"
+
+    if not backup: #turn wmwm and other stuff off for backup analysis since backup can't retrieve data from atm_wind for each trial
+        summary_df.loc[index, "Weighted Mean Wind Magnitude (m/s)"] = get_wmean_wind()
+    if not backup:
+        summary_df.loc[index, "Simulated Date Seed"] = (
+            f"{atm_wind.rand_date_dict['rockpy_month']}-"
+            f"{atm_wind.rand_date_dict['rockpy_day']}-"
+            f"{atm_wind.rand_date_dict['year']}"
+        )
+    else:
+        istr_start = dir_str.find("Trial_") + len("Trial_")
+        istr_end = dir_str.find("_UTC") - len("_UTC")
+        summary_df.loc[index, "Simulated Date Seed"] = (
+            dir_str[istr_start:istr_end]
+        )
+    if not backup:
+        summary_df.loc[index, "Simulated Date Hour (UTC)"] = f"{atm_wind.rand_date_dict['ut_hour']}:00"
 
     if process.debug:
         process.status_update("summary_stats completed", newline=True, prefix=formats.main_str)
 
 
-def write_about(trials=None, dt=None, run_error: bool = False):
+def write_about(trials=None, dt=None, run_error: bool = False, backup=False):
     if run_error:
         completed_trials = len(summary_df) if trials is None else trials
         trial_info = (
@@ -133,6 +149,7 @@ def write_about(trials=None, dt=None, run_error: bool = False):
             f"Lattitude - {atm_wind.spaceport_lat}°N\n"
             f"Longtitude - {atm_wind.spaceport_long}°W\n\n\n"
             f"Encountered runtime import error during simulation: {run_error}\n"
+            f"This is a backup summary - {backup}\n"
             'A summary of all simulations can be found in "Summary_Stats_(generated_on):_(date).csv"\n'
             'Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the "Trial_(#)" folder.'
         )
@@ -183,5 +200,23 @@ def plot_scatter():
     )
 
 
+def backup_analysis(summary_dir: str):
+    process.status_update("Running backup analysis...")
+    global summary_df
+    process.output_dir_summary = process.output_dir_main / summary_dir
+    count = 0
+    for trial_dir in process.output_dir_main.glob("Trial_*"):
+        csv_path = next(trial_dir.glob("output_*.csv"), None) #next() gets the first item from the trial directory thaat has the prefix "output_"
+        if csv_path is None:
+            raise FileNotFoundError(f"No output_*.csv found in {trial_dir}")
+        trial_df = pd.read_csv(csv_path)
+        summary_stats(trial_df, backup=True, dir_str=str(trial_dir))
+    summary_df.to_csv(f"{process.output_dir_summary}/backup_summary.csv", index=False)
+    plot_scatter()
+    write_about(dt=0, trials=0, backup=True)
+    process.auto_commit()
+    process.status_update("Backup analysis complete!")
+
+    
 def plot_hist():
     pass
