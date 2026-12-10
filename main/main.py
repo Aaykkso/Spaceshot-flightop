@@ -61,6 +61,7 @@ def descent_sim(dt: float, toggle_wind_bool=True):
     t = 0
     x = 0
     y = 0
+    r = 0
     alt = alt_initial
     V_x = 0
     V_y = 0
@@ -107,7 +108,8 @@ def descent_sim(dt: float, toggle_wind_bool=True):
         F_y = physics.get_force_comp(C_d_lat, A_lat, Wind_y-V_y, rho)
         F_z = physics.get_force_comp(C_d_z, A_z, -V_z, rho)
         g_force = physics.get_g_force(drymass, alt)
-        out_df.loc[len(out_df)] = [t, x, y, alt, Wind_x, Wind_y, V_x, V_y, V_z, rho, g_force, physics.get_gravity(alt), F_x, F_y, F_z, physics.get_f_net_mag(F_x, F_y, F_z+g_force)]
+        r = math.sqrt((x**2)+(y**2))
+        out_df.loc[len(out_df)] = [t, x, y, r, alt, Wind_x, Wind_y, V_x, V_y, V_z, rho, g_force, physics.get_gravity(alt), F_x, F_y, F_z, physics.get_f_net_mag(F_x, F_y, F_z+g_force)]
         #update variables recursively, I don't know if the order is really correct
         t += dt
         V_x += physics.get_dV(drymass, physics.get_force_comp(C_d_lat, A_lat, Wind_x-V_x, rho), dt)
@@ -219,7 +221,8 @@ def monte_carlo(trials: int, dt: float, status_check=False):
     status_update("Writing summary to CSV", prefix=main_str)
     analysis.summary_df.to_csv(analysis.Summary_Path, index=False)
 
-    analysis.plot_scatter()
+    analysis.plot_scatter(touchdown=True)
+    analysis.plot_scatter(touchdown=False)
 
     status_update("Writing about.txt", prefix=main_str)
     analysis.write_about(trials, dt)

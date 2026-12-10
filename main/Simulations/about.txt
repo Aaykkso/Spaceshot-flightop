@@ -1,7 +1,7 @@
 ---Simulation Info---
 
-Generated on 2026-12-09 15:23:40
-Ran 0 trials with a timestep of 0 second(s)
+Generated on 2026-12-10 01:53:49
+Ran 1 trials with a timestep of 0.1 second(s)
 
 Settings used from simsettings.py:
 RocketPy Environment measurement step - 1m
@@ -40,6 +40,6 @@ Longtitude - -106.97166278°W
 
 
 Encountered runtime import error during simulation: False
-This is a backup summary - True
+This is a backup summary - False
 A summary of all simulations can be found in "Summary_Stats_(generated_on):_(date).csv"
 Data on an individual simulation (trial), including graphs and a time-based csv file can be found in the "Trial_(#)" folder.

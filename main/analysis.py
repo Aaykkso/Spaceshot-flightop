@@ -58,9 +58,14 @@ def summary_stats(df, backup=False, dir_str=""):
     last = len(df) - 1
     x_coord = df.loc[last, "X-position (m)"]
     y_coord = df.loc[last, "Y-position (m)"]
+    max_drift = np.max(df["Drift Radius (m)"])
+    max_drift_index = df["Drift Radius (m)"].idxmax() #get index of the value at its maximum
     summary_df.loc[index, "Touchdown X-coordinate (m)"] = x_coord
     summary_df.loc[index, "Touchdown Y-coordinate (m)"] = y_coord
-    summary_df.loc[index, "Drift Radius (m)"] = math.sqrt(x_coord**2 + y_coord**2)
+    summary_df.loc[index, "Touchdown Drift Radius (m)"] = math.sqrt(x_coord**2 + y_coord**2)
+    summary_df.loc[index, "Max Drift Radius (m)"] = max_drift
+    summary_df.loc[index, "X-coordinate at Max Drift Radius (m)"] = df.loc[max_drift_index, "X-position (m)"]
+    summary_df.loc[index, "Y-coordinate at Max Drift Radius (m)"] = df.loc[max_drift_index, "Y-position (m)"]
     summary_df.loc[index, "Air Time (s)"] = df.loc[last, "Time (s)"]
 
     from main.properties import elev
@@ -176,13 +181,20 @@ def plot_descent(df, output_dir_sub, trial_no, date_seed_str):
         process.status_update("plot_descent completed", newline=True, prefix=formats.main_str)
 
 
-def plot_scatter():
-    x = summary_df["Touchdown X-coordinate (m)"]
-    y = summary_df["Touchdown Y-coordinate (m)"]
+def plot_scatter(touchdown=True):
+    if touchdown:
+        x = summary_df["Touchdown X-coordinate (m)"]
+        y = summary_df["Touchdown Y-coordinate (m)"]
+    else:
+        x = summary_df["X-coordinate at Max Drift Radius (m)"]
+        y = summary_df["Y-coordinate at Max Drift Radius (m)"]
     max_axis = max(max(x), max(y))
     max_axis_round = math.ceil(max_axis / 1000) * 1000
     plt.figure(figsize=(8, 8))
-    plt.title("Dift Scatterplot")
+    if touchdown:
+        plt.title("Dift Scatterplot at Touchdown")
+    else:
+        plt.title("Max Drift Scatterplot")
     plt.xlabel("<--West     X-coordinate (m)     East-->")
     plt.ylabel("<--South     Y-coordinate (m)     North-->")
     plt.xlim(-max_axis_round, max_axis_round)
@@ -193,11 +205,18 @@ def plot_scatter():
     plt.annotate("Point of Apogee", (0, 0))
     plt.tight_layout()
     plt.subplots_adjust(left=0.4, bottom=0.4)
-    plt.savefig(
-        process.output_dir_summary
-        / f"Drift_Scatterplot_(generated_on):_{datetime.now().replace(microsecond=0)}.png",
-        bbox_inches="tight",
-    )
+    if touchdown:
+        plt.savefig(
+            process.output_dir_summary
+            / f"Drift_Scatterplot_at_Touchdown_(generated_on):_{datetime.now().replace(microsecond=0)}.png",
+            bbox_inches="tight",
+        )
+    else:
+        plt.savefig(
+            process.output_dir_summary
+            / f"Max_Drift_Scatterplot_(generated_on):_{datetime.now().replace(microsecond=0)}.png",
+            bbox_inches="tight",
+        )
 
 
 def backup_analysis(summary_dir: str):
