@@ -1,7 +1,7 @@
 ---Simulation Info---
 
-Generated on 2026-12-10 02:01:01
-Ran 1 trials with a timestep of 0.05 second(s)
+Generated on 2026-12-10 07:41:36
+Ran 300 trials with a timestep of 0.05 second(s)
 
 Settings used from simsettings.py:
 RocketPy Environment measurement step - 1m
@@ -10,7 +10,7 @@ USSA1976 measurement step - 1m
 Maximum altitude lookup - 150000m
 Random date year range - from 2000 to 2026
 Random date day range (day of year) - from 91 to 120
-Random date hour range (military time in MST) - from 8:00 to 20:00
+Random date hour range (military time in MST) - from 15:00 to 18:00
 Override and use today's date - False
 Wind on - True
 

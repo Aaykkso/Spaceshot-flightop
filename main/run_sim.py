@@ -13,8 +13,7 @@ Please note that running the sim will delete existing trials and summaries from 
 Save important results before running. 
 """
 
-
 main.main(
-    trials = 1,
+    trials = 300,
     dt = 0.05
 )

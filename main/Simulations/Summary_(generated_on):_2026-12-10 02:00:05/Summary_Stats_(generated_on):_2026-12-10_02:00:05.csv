@@ -1,2 +1,0 @@
-Trial No.,Simulated Date Seed,Simulated Date Hour (UTC),Touchdown X-coordinate (m),Touchdown Y-coordinate (m),Touchdown Drift Radius (m),X-coordinate at Max Drift Radius (m),Y-coordinate at Max Drift Radius (m),Max Drift Radius (m),Air Time (s),Ground Wind Speed (m/s),Ground Wind Heading (°CWN),Weighted Mean Wind Magnitude (m/s)
-1.0,4-23-2020,12:00,7472.284172627713,-6776.854040966476,10087.654903349256,7472.284172627713,-6776.854040966476,10087.654903349256,737.3999999998771,1.9999999999999998,261.0,13.419514141743656
