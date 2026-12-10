@@ -1,7 +1,7 @@
 ---Simulation Info---
 
-Generated on 2026-12-10 01:53:49
-Ran 1 trials with a timestep of 0.1 second(s)
+Generated on 2026-12-10 02:01:01
+Ran 1 trials with a timestep of 0.05 second(s)
 
 Settings used from simsettings.py:
 RocketPy Environment measurement step - 1m
